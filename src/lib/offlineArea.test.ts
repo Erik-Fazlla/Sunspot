@@ -122,6 +122,10 @@ describe('storePolicy', () => {
     expect(storePolicy('https://tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.png')).toBe('fixed')
   })
 
+  it('keeps building heights on the device', () => {
+    expect(storePolicy('https://example.org/Sunspot/heights/v1/4635/3160.bin')).toBe('fixed')
+  })
+
   it('asks the network first for the style and the tile index', () => {
     expect(storePolicy('https://tiles.openfreemap.org/styles/liberty')).toBe('fresh')
     expect(storePolicy('https://tiles.openfreemap.org/planet')).toBe('fresh')

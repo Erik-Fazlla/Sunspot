@@ -8,6 +8,8 @@
 //   recent  whatever the map loaded lately; the oldest are dropped
 //   data    small JSON answers (forecasts), each with the time it was saved
 
+import { appBase, detailTile, hasHeights, heightUrl } from './heightTiles'
+import { withRealHeights } from './heightWorkerClient'
 import { storeKey, storePolicy, TILE_HOST } from './offlineArea'
 
 /** Addresses rewritten to this scheme are answered by `loadFromStore`. */
@@ -95,6 +97,40 @@ interface ProtocolRequest {
   type?: string
 }
 
+/** Height files in use, so the four map tiles sharing one do not each fetch it. */
+const heightFiles = new Map<string, Promise<ArrayBuffer>>()
+const HEIGHT_FILES_KEPT = 8
+
+function heightFile(url: string): Promise<ArrayBuffer> {
+  const kept = heightFiles.get(url)
+  if (kept) return kept
+  const file = storedFetch(url).then((response) => {
+    if (!response.ok) throw new Error(`height file: ${response.status}`)
+    return response.arrayBuffer()
+  })
+  heightFiles.set(url, file)
+  // A failed fetch must not be remembered: the connection may come back.
+  file.catch(() => heightFiles.delete(url))
+  if (heightFiles.size > HEIGHT_FILES_KEPT) heightFiles.delete(heightFiles.keys().next().value!)
+  return file
+}
+
+/**
+ * Real building heights for a map tile that has a height file. The heights are
+ * an improvement, not a requirement: without them the tile is used as it came.
+ */
+async function correctHeights(url: string, data: ArrayBuffer): Promise<ArrayBuffer> {
+  const tile = detailTile(url)
+  if (!tile || !hasHeights(tile.x >> 1, tile.y >> 1)) return data
+  try {
+    const heights = await heightFile(heightUrl(tile.x >> 1, tile.y >> 1, appBase()))
+    return await withRealHeights(data, heights, tile.x, tile.y)
+  } catch (error) {
+    console.warn('[heights] using the map’s own heights:', error)
+    return data
+  }
+}
+
 /** MapLibre protocol handler: answers map requests from the store. */
 export async function loadFromStore(
   request: ProtocolRequest,
@@ -111,7 +147,7 @@ export async function loadFromStore(
     case 'image':
       return { data: await createImageBitmap(await response.blob()) }
     default:
-      return { data: await response.arrayBuffer() }
+      return { data: await correctHeights(url, await response.arrayBuffer()) }
   }
 }
 

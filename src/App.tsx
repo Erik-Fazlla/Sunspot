@@ -455,7 +455,15 @@ export default function App() {
               <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
                 OpenFreeMap
               </a>{' '}
-              · weather by{' '}
+              · building heights in Greece estimated by{' '}
+              <a href="https://eubucco.com" target="_blank" rel="noreferrer">
+                EUBUCCO
+              </a>{' '}
+              (
+              <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
+                ODbL
+              </a>
+              ) · weather by{' '}
               <a href="https://open-meteo.com" target="_blank" rel="noreferrer">
                 Open-Meteo
               </a>{' '}

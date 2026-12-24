@@ -108,8 +108,9 @@ on flat ground.
    same shape and is used as a fast path; concave footprints use the turf union
    of the pieces.
 
-5. **Building height.** `render_height` or `height` from the tiles, else
-   `levels * 3 m`, else a 12 m fallback (`FALLBACK_BUILDING_HEIGHT_M`).
+5. **Building height.** The tiles' `render_height`, corrected in Greece (see
+   below); else `height`, else `levels * 3 m`, else a 12 m fallback
+   (`FALLBACK_BUILDING_HEIGHT_M`).
 
 6. **Point in shade.** A point is shaded if it is inside any building's shadow
    polygon, ignoring the building the point itself stands in. In code this is
@@ -118,6 +119,26 @@ on flat ground.
    that both give the same answer. The click analysis
    samples the window every 5 minutes; each sample is direct sun, building shade,
    or sun below the horizon (counted as no sun).
+
+### Building heights in Greece
+
+The map tiles give a building without a height in OpenStreetMap a height of
+5 m. That is 97% of the building outlines in the Omonia tile and 83% in central
+Thessaloniki, so shade came out far too short. For Greece the app carries its
+own heights, taken from [EUBUCCO](https://eubucco.com) v0.2:
+
+- `scripts/heights/build_heights.py` turns the EUBUCCO region files into small
+  files in `public/heights/v1` (13 MB for the country, at most 132 KB each).
+- `src/lib/realHeights.ts` rewrites the building layer of each zoom-14 tile, in
+  a worker, before the map sees it. Only heights of exactly 5 m are replaced. A
+  building missing from the file gets the middle height of its neighbours
+  within 60 m; small sheds keep 5 m.
+- Saving a place for offline use saves its height files too. Places saved
+  before this existed need saving again.
+
+The heights are **estimates**. EUBUCCO states an average error of 3 m for
+buildings of 10 to 20 m and 12 m above 20 m. Outside Greece the 5 m default
+still applies. The height data is under the ODbL, not the app's MIT licence.
 
 ### Drawing the shadows
 
@@ -491,9 +512,9 @@ am" as the start place or press the locate button, and it works without it.
 
 ## Known limitations
 
-- **Heights are approximate.** OpenStreetMap building heights are incomplete.
-  Where a height is missing, the tiles supply a default or an estimate from the
-  number of levels, so shadow lengths are approximate.
+- **Heights are approximate.** In Greece most are estimates (see "Building
+  heights in Greece"); elsewhere a building without a height in OpenStreetMap
+  counts as 5 m, so its shade is usually too short.
 - **Only buildings cast shadows.** Trees, terrain (hills) and roof shapes are
   not modelled. Every building is a flat-roofed box on flat ground, and
   courtyards are treated as filled. On the Satellite basemap you can see the

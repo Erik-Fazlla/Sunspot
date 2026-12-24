@@ -101,7 +101,7 @@ export function storeKey(url: string): string {
  * How a file is looked up:
  *
  *   tile    map tiles: from the store when there, else the network
- *   fixed   fonts and icons: the same, they do not change
+ *   fixed   fonts, icons and building heights: the same, they do not change
  *   fresh   the style and the tile index: the network first, so a new map
  *           release is noticed, and the store when the network does not answer
  */
@@ -109,6 +109,7 @@ export type StorePolicy = 'tile' | 'fixed' | 'fresh'
 
 export function storePolicy(url: string): StorePolicy {
   if (/\/\d+\/\d+\/\d+\.(pbf|png)$/.test(url)) return 'tile'
+  if (/\/heights\/v\d+\/\d+\/\d+\.bin$/.test(url)) return 'fixed'
   if (/\/(fonts|sprites)\//.test(url)) return 'fixed'
   return 'fresh'
 }

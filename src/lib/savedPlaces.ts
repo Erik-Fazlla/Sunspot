@@ -5,6 +5,7 @@
 
 import { MAP_STYLE_URL } from './constants'
 import type { Place } from './geocode'
+import { appBase, heightUrlsForArea } from './heightTiles'
 import { keepStorage, removeFromStore, saveToStore, storedFetch } from './mapCache'
 import {
   fillTileUrl,
@@ -128,6 +129,7 @@ export async function mapFilesFor(lat: number, lon: number): Promise<string[]> {
     ...(style.sprite ? spriteUrls(style.sprite) : []),
     ...(style.glyphs ? glyphUrls(style.glyphs, fontStacks(style)) : []),
     ...tilesForArea(lat, lon, SAVE_RADIUS_M).map((tile) => fillTileUrl(template, tile)),
+    ...heightUrlsForArea(lat, lon, SAVE_RADIUS_M, appBase()),
   ]
 }
 
