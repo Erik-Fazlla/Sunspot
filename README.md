@@ -37,8 +37,8 @@ The app has three tabs. It opens on **Nearby**.
   forecast is cloudy, when the phone's position is rough, and when you are a
   few steps from a shadow's edge.
 - An **arc** shows the sun's way over your spot today (after dark: tomorrow),
-  bright where it gets through, with the total time in the sun
-  (`src/lib/daySun.ts`). Drag the sun to another hour and the answer, the
+  bright where it clears the buildings, with the total time. Under it: how much
+  of that sun the forecast clouds let through (`src/lib/daySun.ts`). Drag the sun to another hour and the answer, the
   colours and the small map follow.
 - **Stay in the sun longer**: when the sun is about to leave you before sunset,
   it names the closest place in walking distance that keeps it at least 30

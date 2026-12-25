@@ -1,6 +1,6 @@
 import type { Position } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import { daySun, hoursWords, stretchAt } from './daySun'
+import { cloudWords, daySun, hoursWords, stretchAt, sunThroughClouds } from './daySun'
 import { answerHere } from './here'
 import { metersToDegrees, type Building } from './shadow'
 import { zonedToUtc } from './time'
@@ -50,6 +50,42 @@ describe('daySun', () => {
   it('is null in the polar night, and the whole day under the midnight sun', () => {
     expect(daySun([25, 71], [], DAY, 'Europe/Oslo')).toBeNull()
     expect(daySun([25, 71], [], '2026-06-21', 'Europe/Oslo')).toMatchObject({ rise: 0, set: 1440 })
+  })
+})
+
+describe('sunThroughClouds', () => {
+  const hours = (cover: (hour: number) => number | null) =>
+    Array.from({ length: 24 }, (_, hour) => ({
+      time: `${DAY}T${String(hour).padStart(2, '0')}:00`,
+      cloudCover: cover(hour),
+      temperature: null,
+      precipitationProbability: null,
+      precipitation: null,
+      directRadiation: null,
+      shortwaveRadiation: null,
+    }))
+  const day = { rise: 480, set: 1020, sunMinutes: 120, stretches: [
+    { from: 480, until: 570, state: 'sun' as const },
+    { from: 570, until: 990, state: 'shade' as const },
+    { from: 990, until: 1020, state: 'sun' as const },
+  ] }
+
+  it('counts only the hours in the sun, by their minutes', () => {
+    // 60 min clear, 30 min overcast, 30 min half; clouds in the shade do not matter.
+    const cover = (hour: number) => ({ 8: 0, 9: 100, 16: 50 })[hour] ?? 100
+    expect(sunThroughClouds(day, hours(cover), POINT, TZ)).toBeCloseTo((60 + 0 + 15) / 120)
+  })
+
+  it('is unknown without sun or without a forecast', () => {
+    expect(sunThroughClouds(day, hours((hour) => (hour === 9 ? null : 0)), POINT, TZ)).toBeNull()
+    expect(sunThroughClouds(day, [], POINT, TZ)).toBeNull()
+    expect(sunThroughClouds({ ...day, stretches: [], sunMinutes: 0 }, hours(() => 0), POINT, TZ)).toBeNull()
+  })
+
+  it('is put in words, to the nearest 5%', () => {
+    expect(cloudWords(0.38)).toBe('Clouds let about 40% of it through')
+    expect(cloudWords(0.02)).toMatch(/almost none/)
+    expect(cloudWords(1, '10:00')).toBe('At 10:00 the sky is clear')
   })
 })
 

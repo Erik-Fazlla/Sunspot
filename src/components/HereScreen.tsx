@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Position } from 'geojson'
 import { useSky } from '../hooks/useSky'
+import { useForecast } from '../hooks/useForecast'
 import { useNow } from '../hooks/useNow'
 import type { SpotState } from '../hooks/useSpot'
 import { useStayLonger } from '../hooks/useStayLonger'
-import { daySun, hoursWords, stretchAt } from '../lib/daySun'
+import { cloudWords, daySun, hoursWords, stretchAt, sunThroughClouds } from '../lib/daySun'
 import { answerHere, minutesInTz, SIDE_NAME, type HereAnswer } from '../lib/here'
 import type { Surroundings } from '../lib/nearbyBuildings'
 import type { PlaceView } from '../lib/places'
 import { setBarsOver } from '../lib/systemBars'
 import { countRight, readStreetChecks, streetChecksText, writeStreetChecks, type Seen, type StreetCheck } from '../lib/streetChecks'
+import { hourSunFactor } from '../lib/sunFactor'
 import { addDays, formatMinutes, todayInTz, zonedToUtc } from '../lib/time'
 import { FindingSpot } from './FindingSpot'
 import type { Basemap } from './MapView'
@@ -93,6 +95,21 @@ export function HereScreen({ state, around, active, basemap, onLocate, onMark, o
   const picked = active && day && pick?.spot === spot && pick.date === date ? pick.minutes : null
   const setPicked = (at: number | null) => setPick(at === null ? null : { spot, date, minutes: at })
   const shown = picked !== null && day ? stretchAt(day, picked) : null
+  // What the clouds do to that sun.
+  const forecast = useForecast(lat, lon, date, spot !== null)
+  const share = useMemo(() => {
+    if (!spot || !day || forecast.status !== 'ready') return null
+    const { hours } = forecast.forecast
+    if (picked === null || shown?.state !== 'sun') return sunThroughClouds(day, hours, spot.point, timeZone)
+    const hour = hours[Math.floor(picked / 60)]
+    return hour ? hourSunFactor(hour, spot.point[1], spot.point[0], timeZone) : null
+  }, [spot, day, forecast, picked, shown, timeZone])
+  const clouds =
+    share !== null
+      ? cloudWords(share, shown?.state === 'sun' ? formatMinutes(picked!) : undefined)
+      : forecast.status === 'error' && day && day.sunMinutes > 0
+        ? 'No forecast, so clouds are not counted'
+        : null
   const firstSun = day?.stretches.find((stretch) => stretch.state === 'sun')
   const dayName = isTomorrow ? 'tomorrow' : 'today'
   const words = (answer: HereAnswer): Headline => {
@@ -203,10 +220,11 @@ export function HereScreen({ state, around, active, basemap, onLocate, onMark, o
               >
                 <strong>{day.sunMinutes === 0 ? 'No sun' : hoursWords(day.sunMinutes)}</strong>
                 <span>
-                  {day.sunMinutes === 0 ? 'here' : 'of sun here'} {dayName}
+                  {day.sunMinutes === 0 ? 'here' : 'without clouds,'} {dayName}
                 </span>
               </SkyArc>
             )}
+            {day && day.sunMinutes > 0 && <p className="here__clouds">{clouds}</p>}
             {day && <p className="here__hint">Drag the sun to see another hour</p>}
           </div>
 

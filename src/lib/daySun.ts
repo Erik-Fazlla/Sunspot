@@ -6,6 +6,8 @@ import { STEP_MINUTES } from './constants'
 import { minutesInTz } from './here'
 import type { Building } from './shadow'
 import { getSunTimes } from './sun'
+import { hourSunFactor } from './sunFactor'
+import type { HourWeather } from './weatherLabel'
 
 /** Minutes after midnight. */
 export interface SunStretch {
@@ -66,7 +68,35 @@ export function daySun(point: Position, buildings: Building[], date: string, tim
 export const stretchAt = ({ stretches }: DaySun, minutes: number): SunStretch =>
   stretches.find(({ until }) => minutes < until) ?? stretches.at(-1)!
 
-/** "3 h 20 min", "45 min" or "2 h". */
+/**
+ * How much of the day's sun at this spot the clouds let through, 0 to 1: the
+ * forecast of each hour, counted by its minutes out of the shade. Null when the
+ * spot gets no sun, or the forecast misses an hour of it.
+ */
+export function sunThroughClouds(day: DaySun, hours: HourWeather[], [lon, lat]: Position, timeZone: string) {
+  let through = 0
+  for (const { from, until, state } of day.stretches) {
+    if (state !== 'sun') continue
+    for (let at = from; at < until; ) {
+      const end = Math.min(until, (Math.floor(at / 60) + 1) * 60)
+      const hour = hours[Math.floor(at / 60)]
+      if (!hour || (hour.directRadiation === null && hour.cloudCover === null)) return null
+      through += (end - at) * hourSunFactor(hour, lat, lon, timeZone)
+      at = end
+    }
+  }
+  return day.sunMinutes > 0 ? through / day.sunMinutes : null
+}
+
+/** Rounded to 5%: the forecast is not more exact than that. About the whole day, or one `time` ("10:00"). Fits one line. */
+export function cloudWords(share: number, time?: string): string {
+  const percent = Math.round(share * 20) * 5
+  if (percent >= 90) return time ? `At ${time} the sky is clear` : 'Clear sky, so expect nearly all of it'
+  if (percent <= 5) return time ? `At ${time} thick cloud hides it` : 'Thick cloud, so expect almost none of it'
+  return time ? `At ${time} clouds let about ${percent}% through` : `Clouds let about ${percent}% of it through`
+}
+
+/** "3 h 20 min, "45 min" or "2 h". */
 export function hoursWords(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
