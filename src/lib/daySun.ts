@@ -98,7 +98,7 @@ export function sunShare(answer: HereAnswer, at: Date, hours: HourWeather[], poi
   return sunThroughClouds({ stretches, sunMinutes: until - from }, hours, point, timeZone)
 }
 
-const toPercent = (share: number) => Math.round(share * 20) * 5
+export const toPercent = (share: number) => Math.round(share * 20) * 5
 
 /** For a row in a list. */
 export function cloudNote(share: number): string {

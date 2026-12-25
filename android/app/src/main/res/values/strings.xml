@@ -10,6 +10,7 @@
     <string name="widget_old">Open Sunspot for the coming days</string>
     <string name="widget_here">Sun where I am now?</string>
     <string name="widget_sample_one">Café on the corner</string>
+    <string name="widget_sample_note">80% sun</string>
     <string name="widget_sample_sun">Sun until 15:40</string>
     <string name="widget_sample_two">The square</string>
     <string name="widget_sample_shade">Shade until 12:10</string>

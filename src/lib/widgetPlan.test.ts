@@ -78,6 +78,45 @@ describe('widgetSteps', () => {
   })
 })
 
+describe('clouds in widgetSteps', () => {
+  const hours = (date: string, cover: (hour: number) => number) =>
+    Array.from({ length: 24 }, (_, hour) => ({
+      time: `${date}T${String(hour).padStart(2, '0')}:00`,
+      cloudCover: cover(hour),
+      temperature: null,
+      precipitationProbability: null,
+      precipitation: null,
+      directRadiation: null,
+      shortwaveRadiation: null,
+    }))
+  const noteAt = (steps: { at: number; note?: string }[], when: Date) =>
+    steps.filter((step) => step.at <= when.getTime()).at(-1)?.note
+
+  it('counts the hours still to come, at night the whole coming day', async () => {
+    const forecasts = new Map([
+      ['2026-12-26', hours('2026-12-26', (hour) => (hour < 14 ? 100 : 0))],
+      ['2026-12-27', hours('2026-12-27', () => 80)],
+    ])
+    const { steps } = await widgetSteps(POINT, [], clock('2026-12-26', 12), 7, TZ, forecasts)
+    // Two overcast hours, then a little over three clear ones.
+    expect(noteAt(steps, clock('2026-12-26', 12))).toBe('60% sun')
+    expect(noteAt(steps, clock('2026-12-26', 14, 30))).toBe('100% sun')
+    expect(noteAt(steps, clock('2026-12-26', 20))).toBe('20% sun')
+    expect(noteAt(steps, clock('2026-12-27', 0, 30))).toBe('20% sun')
+    expect(noteAt(steps, clock('2026-12-27', 12))).toBe('20% sun')
+    // No forecast for the day after.
+    expect(noteAt(steps, clock('2026-12-27', 20))).toBeUndefined()
+    expect(noteAt(steps, clock('2026-12-28', 12))).toBeUndefined()
+    steps.slice(1).forEach((step, i) => expect(step.at).toBeGreaterThan(steps[i].at))
+  })
+
+  it('says nothing about clouds in the shade', async () => {
+    const forecasts = new Map([['2026-12-26', hours('2026-12-26', () => 50)]])
+    const { steps } = await widgetSteps(POINT, courtyard, clock('2026-12-26', 3), 1, TZ, forecasts)
+    expect(steps.every(({ note }) => note === undefined)).toBe(true)
+  })
+})
+
 describe('widgetPlan', () => {
   const place = (name: string) => ({ favourite: { name, seat: POINT }, buildings: [] })
 

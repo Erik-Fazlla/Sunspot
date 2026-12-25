@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -143,6 +144,11 @@ public class SunWidget extends AppWidgetProvider {
         band.setInt(R.id.widget_band, "setBackgroundResource", ground);
         band.setTextViewText(R.id.widget_name, name);
         band.setTextColor(R.id.widget_name, ink);
+        // What the clouds leave of the sun; only known for a day or two ahead.
+        String note = step.optString("note");
+        band.setTextViewText(R.id.widget_note, note);
+        band.setTextColor(R.id.widget_note, ink);
+        band.setViewVisibility(R.id.widget_note, note.isEmpty() ? View.GONE : View.VISIBLE);
         band.setTextViewText(R.id.widget_text, step.optString("text"));
         band.setTextColor(R.id.widget_text, ink);
         band.setOnClickPendingIntent(R.id.widget_band, openApp(context, "saved"));

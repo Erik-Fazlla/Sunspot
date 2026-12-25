@@ -6,9 +6,11 @@ import type { Favourite } from './favourites'
 import { answerHere, minutesInTz } from './here'
 import type { Building } from './shadow'
 import type { SampleState } from './analysis'
+import { sunThroughClouds, toPercent, type SunStretch } from './daySun'
 import { getSunTimes } from './sun'
 import { addDays, formatMinutes, todayInTz, zonedToUtc } from './time'
 import { pacer } from './wait'
+import type { HourWeather } from './weatherLabel'
 
 /** More would not fit on a home screen. */
 export const WIDGET_PLACES = 5
@@ -18,7 +20,12 @@ export interface WidgetStep {
   at: number
   state: SampleState
   text: string
+  /** How much of the sun in `text` the clouds let through, e.g. "20% sun". */
+  note?: string
 }
+
+/** The forecast of each day, by date; days without one get no note. */
+export type Forecasts = ReadonlyMap<string, HourWeather[]>
 
 export interface WidgetPlan {
   places: { name: string; steps: WidgetStep[] }[]
@@ -27,6 +34,7 @@ export interface WidgetPlan {
 }
 
 const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
 
 /** One stretch of sun, shade or night; `toSunset` when only the sunset ends it. */
 interface Stretch {
@@ -71,6 +79,7 @@ export async function widgetSteps(
   now: Date,
   days: number,
   timeZone: string,
+  forecasts: Forecasts = new Map(),
   pause = pacer(),
 ): Promise<{ steps: WidgetStep[]; end: number }> {
   const from = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS
@@ -81,31 +90,61 @@ export async function widgetSteps(
   const all = await stretches(seat, buildings, from, last, timeZone, pause)
   const clock = (at: number) => formatMinutes(minutesInTz(new Date(at), timeZone))
 
+  /** What the clouds leave of the sun on `date` between two moments. */
+  const noteFor = (date: string, from: number, until: number): { note?: string } => {
+    const hours = forecasts.get(date)
+    if (!hours) return {}
+    const midnight = zonedToUtc(date, 0, timeZone).getTime()
+    const minute = (at: number) => (at - midnight >= 24 * HOUR_MS ? 1440 : minutesInTz(new Date(at), timeZone))
+    const sunny = all.flatMap(({ at, state }, i): SunStretch[] => {
+      const start = Math.max(at, from)
+      const stop = Math.min(all[i + 1]?.at ?? last, until)
+      return state === 'sun' && start < stop ? [{ from: minute(start), until: minute(stop), state }] : []
+    })
+    const sunMinutes = sunny.reduce((sum, { from, until }) => sum + until - from, 0)
+    const share = sunThroughClouds({ stretches: sunny, sunMinutes }, hours, seat, timeZone)
+    return share === null ? {} : { note: `${toPercent(share)}% sun` }
+  }
+
   /** At night: when the sun is back, as seen from `at`. */
-  const nightText = (at: number) => {
+  const night = (at: number): Pick<WidgetStep, 'text' | 'note'> => {
     const day = todayInTz(timeZone, new Date(at))
     const sunnyOn = (date: string) =>
       all.find((stretch) => stretch.at > at && stretch.state === 'sun' && todayInTz(timeZone, new Date(stretch.at)) === date)
     const isEvening = !all.some(
       (stretch) => stretch.at > at && stretch.state !== 'night' && todayInTz(timeZone, new Date(stretch.at)) === day,
     )
-    const sun = sunnyOn(isEvening ? addDays(day, 1) : day)
-    if (!sun) return isEvening ? 'No sun tomorrow' : 'No sun today'
-    return isEvening ? `Sun tomorrow from ${clock(sun.at)}` : `Sun today from ${clock(sun.at)}`
+    const date = isEvening ? addDays(day, 1) : day
+    const name = isEvening ? 'tomorrow' : 'today'
+    const sun = sunnyOn(date)
+    if (!sun) return { text: `No sun ${name}` }
+    const midnight = zonedToUtc(addDays(date, 1), 0, timeZone).getTime()
+    return { text: `Sun ${name} from ${clock(sun.at)}`, ...noteFor(date, sun.at, midnight) }
   }
 
   const steps: WidgetStep[] = []
   for (const [i, { at, state, toSunset }] of all.entries()) {
     if (at >= end) break
     if (state === 'night') {
-      steps.push({ at, state, text: nightText(at) })
+      steps.push({ at, state, ...night(at) })
       // After midnight "tomorrow" is today.
       const midnight = zonedToUtc(addDays(todayInTz(timeZone, new Date(at)), 1), 0, timeZone).getTime()
       const next = all[i + 1]?.at ?? end
-      if (midnight < next && midnight < end) steps.push({ at: midnight, state, text: nightText(midnight) })
+      if (midnight < next && midnight < end) steps.push({ at: midnight, state, ...night(midnight) })
     } else {
       const until = toSunset || !all[i + 1] ? 'sunset' : clock(all[i + 1].at)
-      steps.push({ at, state, text: `${state === 'sun' ? 'Sun' : 'Shade'} until ${until}` })
+      const text = `${state === 'sun' ? 'Sun' : 'Shade'} until ${until}`
+      if (state !== 'sun') {
+        steps.push({ at, state, text })
+        continue
+      }
+      // The clouds of the hours still to come: looked at again on every hour.
+      const date = todayInTz(timeZone, new Date(at))
+      const stop = Math.min(all[i + 1]?.at ?? end, end)
+      for (let from = at; from < stop; from = (Math.floor(from / HOUR_MS) + 1) * HOUR_MS) {
+        const step = { at: from, state, text, ...noteFor(date, from, stop) }
+        if (from === at || step.note !== steps.at(-1)!.note) steps.push(step)
+      }
     }
   }
   return { steps, end }
@@ -113,15 +152,15 @@ export async function widgetSteps(
 
 /** Resolves to null when `isCancelled` turns true. */
 export async function widgetPlan(
-  places: { favourite: Pick<Favourite, 'name' | 'seat'>; buildings: Building[] }[],
+  places: { favourite: Pick<Favourite, 'name' | 'seat'>; buildings: Building[]; forecasts?: Forecasts }[],
   now: Date,
   days: number,
   timeZone: string,
   isCancelled: () => boolean = () => false,
 ): Promise<WidgetPlan | null> {
   const plan: WidgetPlan = { places: [], end: zonedToUtc(addDays(todayInTz(timeZone, now), days), 0, timeZone).getTime() }
-  for (const { favourite, buildings } of places.slice(0, WIDGET_PLACES)) {
-    const { steps } = await widgetSteps(favourite.seat, buildings, now, days, timeZone)
+  for (const { favourite, buildings, forecasts } of places.slice(0, WIDGET_PLACES)) {
+    const { steps } = await widgetSteps(favourite.seat, buildings, now, days, timeZone, forecasts)
     if (isCancelled()) return null
     plan.places.push({ name: favourite.name, steps })
   }

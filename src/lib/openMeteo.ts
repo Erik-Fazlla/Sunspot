@@ -31,7 +31,9 @@ export interface ForecastResponse {
 
 // In-memory caches. Coordinates are rounded to 0.01 degrees (about 1 km, finer
 // than the forecast grid) so nearby clicks share one request.
-const forecastCache = new Map<string, Promise<Forecast>>()
+// The app can stay open for days, so a forecast is asked for again after a while.
+const FORECAST_FRESH_MS = 60 * 60_000
+const forecastCache = new Map<string, { asked: number; pending: Promise<Forecast> }>()
 const timezoneCache = new Map<string, Promise<string>>()
 
 export function roundCoord(value: number): number {
@@ -99,7 +101,7 @@ export function parseHourly(data: ForecastResponse): Forecast {
 export function fetchForecast(lat: number, lon: number, date: string): Promise<Forecast> {
   const key = forecastCacheKey(lat, lon, date)
   const cached = forecastCache.get(key)
-  if (cached) return cached
+  if (cached && Date.now() - cached.asked < FORECAST_FRESH_MS) return cached.pending
   const pending = request({
     latitude: String(roundCoord(lat)),
     longitude: String(roundCoord(lon)),
@@ -109,7 +111,7 @@ export function fetchForecast(lat: number, lon: number, date: string): Promise<F
     start_date: date,
     end_date: date,
   }).then(parseHourly)
-  forecastCache.set(key, pending)
+  forecastCache.set(key, { asked: Date.now(), pending })
   // A failed request must not poison the cache: let the next call retry. Nor
   // must an old copy from the device: the next call should try the network again.
   pending.then(
