@@ -115,14 +115,20 @@ interface StyleJson {
   layers?: { layout?: Record<string, unknown> }[]
 }
 
-/** The addresses of every file the map needs to draw the area around a place. */
-export async function mapFilesFor(lat: number, lon: number): Promise<string[]> {
+/** The map's style, and where its tiles are. */
+export async function readMapIndex(): Promise<{ style: StyleJson; indexUrl: string; template: string }> {
   const style = (await (await storedFetch(MAP_STYLE_URL)).json()) as StyleJson
   const indexUrl = style.sources?.openmaptiles?.url
   if (!indexUrl) throw new Error('The map style has no tile source to save')
   const index = (await (await storedFetch(indexUrl)).json()) as { tiles?: string[] }
   const template = index.tiles?.[0]
   if (!template) throw new Error('The map’s tile index is empty')
+  return { style, indexUrl, template }
+}
+
+/** The addresses of every file the map needs to draw the area around a place. */
+export async function mapFilesFor(lat: number, lon: number): Promise<string[]> {
+  const { style, indexUrl, template } = await readMapIndex()
   return [
     MAP_STYLE_URL,
     indexUrl,

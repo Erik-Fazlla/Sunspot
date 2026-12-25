@@ -72,6 +72,17 @@ async function nativePosition(): Promise<Position> {
   }
 }
 
+/** A position good enough to say which side of a shadow someone stands on. */
+export interface ExactPosition extends Position {
+  /** The radius the device is fairly sure of, in metres. */
+  accuracyM: number
+}
+
+/** GPS outdoors settles within this; indoors it often never does. */
+const EXACT_TIMEOUT_MS = 15_000
+/** Someone walking is a few steps away after this long. */
+const EXACT_MAX_AGE_MS = 3_000
+
 function browserPosition(): Promise<Position> {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
@@ -86,11 +97,51 @@ function browserPosition(): Promise<Position> {
   })
 }
 
-/** Where the device is now. Rejects with a `LocationError` that says why not. */
-export async function currentPosition(): Promise<Position> {
+async function nativeExactPosition(): Promise<ExactPosition> {
+  const permission = await Geolocation.requestPermissions()
+  if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') throw new LocationError('denied')
+  const attempt = async (enableHighAccuracy: boolean, timeout: number, maximumAge: number) => {
+    const { coords } = await Geolocation.getCurrentPosition({ enableHighAccuracy, timeout, maximumAge })
+    return { lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy }
+  }
   try {
-    return await (Capacitor.isNativePlatform() ? nativePosition() : browserPosition())
+    return await attempt(true, EXACT_TIMEOUT_MS, EXACT_MAX_AGE_MS)
+  } catch (error) {
+    if (locationFailure(error) !== 'unavailable') throw error
+    // No satellites, indoors say: a rough position, which says how rough it is.
+    return attempt(false, QUICK_TIMEOUT_MS, 60_000)
+  }
+}
+
+function browserExactPosition(): Promise<ExactPosition> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) {
+      reject(new LocationError('unavailable'))
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy }),
+      reject,
+      { enableHighAccuracy: true, timeout: EXACT_TIMEOUT_MS, maximumAge: EXACT_MAX_AGE_MS },
+    )
+  })
+}
+
+/** Every failure of a location request, as a `LocationError` that says why. */
+async function explained<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request
   } catch (error) {
     throw error instanceof LocationError ? error : new LocationError(locationFailure(error), failureDetail(error))
   }
+}
+
+/** Where the device is, closely enough to centre a map. Quick; may be minutes old. */
+export function currentPosition(): Promise<Position> {
+  return explained(Capacitor.isNativePlatform() ? nativePosition() : browserPosition())
+}
+
+/** Where the device is right now, as exactly as it can tell. Slower than `currentPosition`. */
+export function exactPosition(): Promise<ExactPosition> {
+  return explained(Capacitor.isNativePlatform() ? nativeExactPosition() : browserExactPosition())
 }

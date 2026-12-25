@@ -148,8 +148,13 @@ const HINT_TEXT: Record<Exclude<Hint, null>, string> = {
   night: 'The sun is below the horizon at this time',
 }
 
+/** Close enough to tell one pavement from the other. */
+const ABOVE_ZOOM = 18
+
 interface Props {
   center: LngLat
+  /** Seen from straight above and close by, so a spot in a narrow street can be tapped. */
+  fromAbove?: boolean
   /** The instant whose shadows are drawn. */
   sunTime: Date
   /** The selected date (YYYY-MM-DD) and timezone; the sun's path is drawn for this day. */
@@ -182,6 +187,7 @@ interface Props {
 
 export function MapView({
   center,
+  fromAbove = false,
   sunTime,
   date,
   timezone,
@@ -200,6 +206,7 @@ export function MapView({
   onViewChange,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const wasAboveRef = useRef(false)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
   const buildingsRef = useRef<Building[]>([])
@@ -626,8 +633,16 @@ export function MapView({
   }, [ready, showTerrain])
 
   useEffect(() => {
-    mapRef.current?.flyTo({ center: [center.lon, center.lat], zoom: DEFAULT_ZOOM, duration: 1400 })
-  }, [center.lat, center.lon])
+    // The user's own tilt is kept, except on the way into and out of the view from above.
+    const view = fromAbove ? { pitch: 0, bearing: 0 } : wasAboveRef.current ? { pitch: DEFAULT_PITCH } : {}
+    wasAboveRef.current = fromAbove
+    mapRef.current?.flyTo({
+      center: [center.lon, center.lat],
+      zoom: fromAbove ? ABOVE_ZOOM : DEFAULT_ZOOM,
+      duration: 1400,
+      ...view,
+    })
+  }, [center.lat, center.lon, fromAbove])
 
   useEffect(() => {
     const map = mapRef.current

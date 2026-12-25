@@ -131,6 +131,14 @@ async function correctHeights(url: string, data: ArrayBuffer): Promise<ArrayBuff
   }
 }
 
+/** One vector tile, building heights corrected, as the map gets it. Null where the server has no tile (open sea). */
+export async function mapTile(url: string): Promise<ArrayBuffer | null> {
+  const response = await storedFetch(url)
+  if (response.status === 404 || response.status === 204) return null
+  if (!response.ok) throw new Error(`Map file not available (${response.status}): ${url}`)
+  return correctHeights(url, await response.arrayBuffer())
+}
+
 /** MapLibre protocol handler: answers map requests from the store. */
 export async function loadFromStore(
   request: ProtocolRequest,

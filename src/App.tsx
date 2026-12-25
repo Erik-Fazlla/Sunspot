@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BasemapControl, LayerToggles } from './components/LayerToggles'
+import { HereScreen } from './components/HereScreen'
 import { MapView, type Basemap, type LngLat } from './components/MapView'
 import { ResultCard } from './components/ResultCard'
 import { SearchBox } from './components/SearchBox'
@@ -10,6 +11,7 @@ import { TimeSlider } from './components/TimeSlider'
 import { WeatherPanel } from './components/WeatherPanel'
 import { SavedPlaces } from './components/SavedPlaces'
 import { useForecast, useTimezone } from './hooks/useForecast'
+import { useSpot } from './hooks/useSpot'
 import { useOnline } from './hooks/useOnline'
 import { useStoredBoolean, useStoredChoice, useStoredNumber } from './hooks/useStoredBoolean'
 import {
@@ -43,6 +45,7 @@ import {
   writeStartChoice,
   type StartChoice,
 } from './lib/startPlace'
+import { setBarsOver } from './lib/systemBars'
 import { hourSunFactor } from './lib/sunFactor'
 import type { Place } from './lib/geocode'
 import type { Building } from './lib/shadow'
@@ -50,10 +53,29 @@ import { addDays, diffDays, formatDateLabel, formatMinutes, todayInTz, zonedToUt
 
 type GeoState = { status: 'idle' } | { status: 'locating' } | { status: 'error'; message: string }
 
+type Tab = 'here' | 'map'
+
 export default function App() {
+  const [tab, setTab] = useState<Tab>('here')
+  // The 3D map is costly to start, so it waits until it is first asked for.
+  const [mapStarted, setMapStarted] = useState(false)
+  const { state: spotState, locate: locateSpot, mark: markSpot } = useSpot()
+  // Set while the user shows on the map where they stand: the next tap is the
+  // answer. It holds the moment they began, so the map shows the shade of now.
+  const [marking, setMarking] = useState<Date | null>(null)
+
+  // Once the user has let the app find them, it does so by itself on opening.
+  useEffect(() => {
+    if (readLastPosition()) void locateSpot()
+  }, [locateSpot])
+
+  useEffect(() => {
+    if (tab === 'map') setBarsOver('light')
+  }, [tab])
+
   // Where the map opens: the user's own choice, asked for on the first visit.
   const [start, setStart] = useState<StartChoice | null>(readStartChoice)
-  const [askStart, setAskStart] = useState(start === null)
+  const [askStart, setAskStart] = useState(false)
   const [place, setPlace] = useState<Place>(() => {
     if (start?.mode === 'place') return start.place
     // "Where I am": open where the user was last found; the lookup then moves the map.
@@ -76,7 +98,7 @@ export default function App() {
   const [viewCentre, setViewCentre] = useState<LngLat | null>(null)
   const online = useOnline()
   const [buildings, setBuildings] = useState<Building[]>([])
-  const [panelOpen, setPanelOpen] = useState(true)
+  const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
   const [showSunHours, setShowSunHours] = useStoredBoolean('sunspot:sun-hours', false)
   const [showTerrain, setShowTerrain] = useStoredBoolean('sunspot:terrain', false)
   const [showSunDirection, setShowSunDirection] = useStoredBoolean('sunspot:sun-direction', true)
@@ -112,13 +134,34 @@ export default function App() {
     )
   }, [])
 
-  // Opening the app only looks for the user when that is what they chose. A
-  // fixed start place is already on the map, and a first visit asks first.
-  useEffect(() => {
-    if (start?.mode === 'gps') locate()
-    // Only when the app opens; later changes go through `chooseStart`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // The map only looks for the user when that is what they chose. A fixed
+  // start place is already on it, and the first time it asks where to open.
+  const openMap = () => {
+    setTab('map')
+    if (mapStarted) return
+    setMapStarted(true)
+    if (start === null) setAskStart(true)
+    else if (start.mode === 'gps') locate()
+  }
+
+  const openHere = () => {
+    setMarking(null)
+    setTab('here')
+  }
+
+  const startMarking = () => {
+    const known =
+      spotState.status === 'ready'
+        ? { lon: spotState.spot.point[0], lat: spotState.spot.point[1] }
+        : readLastPosition()
+    if (known) {
+      setPlace({ ...known, label: 'My location' })
+      setPoint(known)
+    }
+    setMarking(new Date())
+    setMapStarted(true)
+    setTab('map')
+  }
 
   const chooseStart = (choice: StartChoice) => {
     writeStartChoice(choice)
@@ -235,28 +278,53 @@ export default function App() {
 
   return (
     <div className="app">
-      <MapView
-        center={place}
-        sunTime={sunTime}
-        date={date}
-        timezone={timezone}
-        windowStartMin={startMin}
-        windowEndMin={windowEnd}
-        sunStrength={currentFactor}
-        basemap={basemap}
-        imageryOpacity={imageryOpacity}
-        showSunDirection={showSunDirection}
-        showSunHours={showSunHours}
-        showTerrain={showTerrain}
-        shadeTimeLabel={formatMinutes(currentMin)}
-        point={point}
-        onPointSelect={(selected) => {
-          setPoint(selected)
-          setPanelOpen(true)
-        }}
-        onBuildingsChange={setBuildings}
-        onViewChange={onViewChange}
-      />
+      <HereScreen state={spotState} active={tab === 'here'} onLocate={locateSpot} onMark={startMarking} />
+      <div className={`map-tab${tab === 'map' ? '' : ' is-away'}${marking ? ' is-marking' : ''}`}>
+      {mapStarted && (
+        <MapView
+          center={place}
+          fromAbove={marking !== null}
+          sunTime={marking ?? sunTime}
+          date={date}
+          timezone={timezone}
+          windowStartMin={startMin}
+          windowEndMin={windowEnd}
+          sunStrength={currentFactor}
+          basemap={basemap}
+          imageryOpacity={imageryOpacity}
+          showSunDirection={showSunDirection}
+          showSunHours={showSunHours}
+          showTerrain={showTerrain}
+          shadeTimeLabel={formatMinutes(currentMin)}
+          point={point}
+          onPointSelect={(selected) => {
+            if (marking) {
+              setPoint(null)
+              markSpot(selected.lat, selected.lon)
+              openHere()
+              return
+            }
+            setPoint(selected)
+            setPanelOpen(true)
+          }}
+          onBuildingsChange={setBuildings}
+          onViewChange={onViewChange}
+        />
+      )}
+      {marking && (
+        <div className="marking" role="status">
+          <strong>Tap where you’re standing</strong>
+          <button
+            type="button"
+            onClick={() => {
+              setPoint(null)
+              openHere()
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       <aside className={`panel${panelOpen ? '' : ' is-collapsed'}`} aria-label="Sunlight planner">
         <header className="panel__head">
@@ -490,6 +558,16 @@ export default function App() {
       </aside>
 
       {askStart && <StartPicker current={start} near={place} onChoose={chooseStart} onClose={() => setAskStart(false)} />}
+      </div>
+
+      <nav className="tabs" aria-label="Main">
+        <button type="button" aria-current={tab === 'here' ? 'page' : undefined} onClick={openHere}>
+          Here
+        </button>
+        <button type="button" aria-current={tab === 'map' ? 'page' : undefined} onClick={openMap}>
+          Map
+        </button>
+      </nav>
     </div>
   )
 }

@@ -9,6 +9,26 @@ service, so it costs nothing to host.
 
 ## What it does
 
+The app has two tabs. It opens on **Here**.
+
+### Here
+
+- Finds where you stand and says one thing: "Sun until 14:35" or "Shade until
+  14:35", and which side the building or the sun is on. It says so when the
+  forecast is cloudy, when the phone's position is rough, and when you are a
+  few steps from a shadow's edge.
+- Between tall buildings a phone often reports a position inside one; the
+  answer is then for the nearest open ground. You can also mark your spot on
+  the map, seen from above.
+- A **street check**: tap "I'm in sun" or "I'm in shade" and the app counts how
+  often it was right. The list stays on the device (`sunspot:street-checks` in
+  `localStorage`); "Copy list" copies it as text, coordinates included.
+- It reads the buildings straight from the map tiles
+  (`src/lib/nearbyBuildings.ts`), without drawing the map. If a tile is
+  missing it gives no answer, because a gap would look like sun.
+
+### Map
+
 - 3D map with extruded buildings. It opens on your location, or on Athens if
   location access is unavailable. Search for any place, or use the locate button.
 - Date and time-window inputs (default: tomorrow, 14:00 to 15:00). A slider
@@ -26,7 +46,7 @@ service, so it costs nothing to host.
   cloud cuts the sun to 28% of clear-sky strength, so the light is mostly
   diffuse: only about 11 min of direct sun."
 - Sunrise, sunset and the sun's height through the day.
-- A **start place**. The first time it opens, the app asks where the map should
+- A **start place**. The first time the map opens, it asks where it should
   open from then on: wherever you are, or one place you pick. The answer is
   kept on the device (`sunspot:start` in `localStorage`) and can be changed
   under "Where".
@@ -553,6 +573,8 @@ am" as the start place or press the locate button, and it works without it.
   from zoom 15. Very busy views shade only the nearest 1,500 buildings.
 
 ## Attribution
+
+Typeface: [Commissioner](https://github.com/kosbarts/Commissioner) by Kostas Bartsokas, SIL Open Font License 1.1
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright)
 contributors, available under the
