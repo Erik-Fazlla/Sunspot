@@ -98,7 +98,7 @@ export function SavedScreen({
       <h2>Settings</h2>
       {alerts.state.status !== 'unavailable' && (
         <Setting
-          name="Daily sun alert"
+          name="Daily sun plan"
           note={alertNote(alerts, favourites.length, timeZone)}
           on={alerts.on}
           onChange={(on) => void alerts.turn(on)}
@@ -107,8 +107,8 @@ export function SavedScreen({
       {alerts.on && (
         <label className="setting setting--time">
           <span className="setting__text">
-            <strong>Alert time</strong>
-            <span>{alerts.time >= EVENING_MIN ? 'About the next day' : 'About the same day'}</span>
+            <strong>Send it at</strong>
+            <span>{alerts.time >= EVENING_MIN ? 'With the next day’s sun.' : 'With that day’s sun.'} Can come up to an hour later.</span>
           </span>
           <input
             type="time"
@@ -160,18 +160,18 @@ function alertNote({ state }: SunAlerts, places: number, timeZone: string): stri
     case 'planning':
       return 'Working it out…'
     case 'error':
-      return 'Could not plan the alerts. Open the app again with internet.'
+      return 'Could not make the plan. Open the app again with internet.'
     case 'ready': {
       if (places === 0) return 'Save a place first'
       if (!state.next) return 'No sun at your saved places this week'
       const day = todayInTz(timeZone, state.next.at)
       const today = todayInTz(timeZone)
-      if (day === today) return 'Next: today'
-      if (day === addDays(today, 1)) return 'Next: tomorrow'
-      return `Next: ${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone }).format(state.next.at)}`
+      if (day === today) return 'Next message: today'
+      if (day === addDays(today, 1)) return 'Next message: tomorrow'
+      return `Next message: ${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone }).format(state.next.at)}`
     }
     default:
-      return 'When your saved places get sun'
+      return 'One message a day: when your saved places get sun'
   }
 }
 

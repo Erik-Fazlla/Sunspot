@@ -29,7 +29,7 @@ async function replace(alerts: SunAlert[]): Promise<void> {
       body: lines.join(' · '),
       largeBody: lines.join('\n'),
       channelId: CHANNEL,
-      // Exact alarms need a separate permission in Android's settings; a few minutes late is fine here.
+      // Exact alarms need a separate permission in Android's settings; up to an hour late is fine here.
       isExactNotification: false,
       schedule: { at, allowWhileIdle: true },
     })),

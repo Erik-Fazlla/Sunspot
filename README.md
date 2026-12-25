@@ -54,14 +54,14 @@ The app has three tabs. It opens on **Nearby**.
   `localStorage`).
 - **Work without internet** (on by default) keeps the map, buildings and a
   7-day forecast around each saved place on the device.
-- **Daily sun alert** (Android app only, off by default) says once a day which
+- **Daily sun plan** (Android app only, off by default) is one message a day: which
   saved places get sun and when, for example "Sun on Saturday. Park: 12:10 to
   15:18". You choose the time; from 18:00 on it is about the next day. There is
   no alert on a day without at least 30 minutes of sun in one go, counting
   buildings and the cloud and rain forecast. The alerts for the coming week are
   handed to Android each time the app opens (`src/lib/sunAlerts.ts`), so they
   arrive with the app closed and without a server, but stop after a week in
-  which the app is not opened. Android may deliver them a few minutes late.
+  which the app is not opened. Android may deliver them up to an hour late.
 - **Satellite picture** shows an aerial photo instead of the drawn map, on every
   map in the app.
 - **3D map and day planner** opens the planner described next.

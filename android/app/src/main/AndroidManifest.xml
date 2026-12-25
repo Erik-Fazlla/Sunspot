@@ -35,6 +35,6 @@
     <!-- For centring the map on the user; the app asks the first time it opens. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- The alert plugin asks for this, but the sun alert may come a few minutes late. -->
+    <!-- The alert plugin asks for this, but the sun alert may come up to an hour late. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>
