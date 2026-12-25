@@ -114,7 +114,7 @@ describe('answerPlace and isWorthIt', () => {
   it('judges the sun at the time of arrival, not of leaving', () => {
     const far = answerPlace(place('far', 600, 0), me, open, moment(14), true, TZ)!
     expect(far.walk).toBe(walkMinutes(600))
-    expect(far.arrival.getTime() - moment(14).getTime()).toBe(far.walk * 60_000)
+    expect(far.arrival.getTime() - moment(14).getTime()).toBe(far.walk! * 60_000)
     expect(answerPlace(place('far', 600, 0), me, open, moment(14), false, TZ)?.arrival).toEqual(moment(14))
   })
 
