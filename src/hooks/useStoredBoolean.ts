@@ -64,6 +64,11 @@ export function useStoredChoice<T extends string>(
   )
 }
 
+/** A list setting; `parse` returns null for unreadable values. */
+export function useStoredList(key: string, parse: (stored: string) => string[] | null) {
+  return useStored<string[]>(key, [], parse, (value) => JSON.stringify(value))
+}
+
 /** A number setting; unreadable values fall back to the default. */
 export function useStoredNumber(key: string, fallback: number): [number, (value: number) => void] {
   return useStored(

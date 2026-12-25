@@ -22,7 +22,7 @@ import { useSurroundings } from './hooks/useSurroundings'
 import { useOnline } from './hooks/useOnline'
 import { useSunAlerts } from './hooks/useSunAlerts'
 import { useSunWidget } from './hooks/useSunWidget'
-import { useStoredBoolean, useStoredChoice, useStoredNumber } from './hooks/useStoredBoolean'
+import { useStoredBoolean, useStoredChoice, useStoredList, useStoredNumber } from './hooks/useStoredBoolean'
 import {
   DEFAULT_DATE_OFFSET_DAYS,
   DEFAULT_END_MIN,
@@ -37,6 +37,7 @@ import { analyzePoint } from './lib/analysis'
 import { savedMoment } from './lib/savedAnswers'
 import { onAlertTap } from './lib/notifications'
 import { onWidgetTap } from './lib/sunWidget'
+import { parseChoice, WIDGET_CHOICE_KEY, widgetPlaces } from './lib/widgetChoice'
 import { storeKey } from './lib/offlineArea'
 import { clampImageryOpacity, IMAGERY_DEFAULT_OPACITY } from './lib/imagery'
 import { currentPosition, LOCATION_MESSAGES, LocationError } from './lib/location'
@@ -133,7 +134,9 @@ export default function App() {
   const plannerAreas = useMemo(() => (pendingArea ? [...saved, pendingArea] : saved), [saved, pendingArea])
   const favourites = useFavourites(plannerAreas)
   const alerts = useSunAlerts(favourites.favourites, online)
-  useSunWidget(favourites.favourites, online)
+  const [widgetChoice, setWidgetChoice] = useStoredList(WIDGET_CHOICE_KEY, parseChoice)
+  const onWidget = useMemo(() => widgetPlaces(favourites.favourites, widgetChoice), [favourites.favourites, widgetChoice])
+  useSunWidget(onWidget, online)
   const [buildings, setBuildings] = useState<Building[]>([])
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
   const [showSunHours, setShowSunHours] = useStoredBoolean('sunspot:sun-hours', false)
@@ -441,6 +444,8 @@ export default function App() {
         keep={favourites.keep}
         storeError={favourites.storeError}
         alerts={alerts}
+        widgetChoice={widgetChoice}
+        onWidgetChoice={setWidgetChoice}
         basemap={basemap}
         onBasemap={setBasemap}
         onOpen={openView}

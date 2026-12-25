@@ -66,8 +66,9 @@ The app has three tabs. It opens on **Nearby**.
   until when. The app works out the coming seven days each time it is opened;
   the widget needs no connection and never asks for your location.
   "20% sun" is how much of that sun the forecast clouds let through, for today
-  and tomorrow only. The widget takes the newest saved places first, as many as
-  its height has room for.
+  and tomorrow only. The widget shows as many places as its height has
+  room for: the newest saved ones, or those chosen under *Widget places*, in the
+  order they were tapped.
 - **Work without internet** (on by default) keeps the map, buildings and a
   7-day forecast around each saved place on the device.
 - **Daily sun plan** (Android app only, off by default) is one message a day: which

@@ -8,8 +8,10 @@ import type { Favourite, KeepState } from '../lib/favourites'
 import type { PlaceView } from '../lib/places'
 import { rowWords, savedView, type SavedRow } from '../lib/savedAnswers'
 import { EVENING_MIN } from '../lib/sunAlerts'
+import { hasWidget } from '../lib/sunWidget'
 import { setBarsOver } from '../lib/systemBars'
 import { formatMinutes, parseTimeInput, todayInTz, addDays } from '../lib/time'
+import { WidgetPlaces } from './WidgetPlaces'
 
 export interface SavedScreenProps {
   favourites: Favourite[]
@@ -22,6 +24,9 @@ export interface SavedScreenProps {
   keep: KeepState
   storeError: string | null
   alerts: SunAlerts
+  /** The places chosen for the home-screen widget; empty for the newest. */
+  widgetChoice: string[]
+  onWidgetChoice: (choice: string[]) => void
   basemap: 'map' | 'satellite'
   onBasemap: (basemap: 'map' | 'satellite') => void
   onOpen: (view: PlaceView) => void
@@ -42,6 +47,8 @@ export function SavedScreen({
   keep,
   storeError,
   alerts,
+  widgetChoice,
+  onWidgetChoice,
   basemap,
   onBasemap,
   onOpen,
@@ -128,6 +135,10 @@ export function SavedScreen({
             }}
           />
         </label>
+      )}
+      {/* With one place there is nothing to choose. */}
+      {hasWidget() && favourites.length > 1 && (
+        <WidgetPlaces favourites={favourites} choice={widgetChoice} onChoice={onWidgetChoice} />
       )}
       <Setting
         name="Work without internet"
