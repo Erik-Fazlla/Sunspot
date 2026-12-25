@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Position } from 'geojson'
+import { AddPlace } from './components/AddPlace'
 import { BasemapControl, LayerToggles } from './components/LayerToggles'
 import { HereScreen } from './components/HereScreen'
 import { NearbyScreen } from './components/NearbyScreen'
@@ -19,6 +21,7 @@ import { useSpot } from './hooks/useSpot'
 import { useSurroundings } from './hooks/useSurroundings'
 import { useOnline } from './hooks/useOnline'
 import { useSunAlerts } from './hooks/useSunAlerts'
+import { useSunWidget } from './hooks/useSunWidget'
 import { useStoredBoolean, useStoredChoice, useStoredNumber } from './hooks/useStoredBoolean'
 import {
   DEFAULT_DATE_OFFSET_DAYS,
@@ -31,7 +34,9 @@ import {
   STEP_MINUTES,
 } from './lib/constants'
 import { analyzePoint } from './lib/analysis'
+import { savedMoment } from './lib/savedAnswers'
 import { onAlertTap } from './lib/notifications'
+import { onWidgetTap } from './lib/sunWidget'
 import { storeKey } from './lib/offlineArea'
 import { clampImageryOpacity, IMAGERY_DEFAULT_OPACITY } from './lib/imagery'
 import { currentPosition, LOCATION_MESSAGES, LocationError } from './lib/location'
@@ -65,8 +70,8 @@ import { addDays, diffDays, formatDateLabel, formatMinutes, todayInTz, zonedToUt
 type GeoState = { status: 'idle' } | { status: 'locating' } | { status: 'error'; message: string }
 
 type Tab = 'nearby' | 'here' | 'saved'
-/** The big map lies over a tab: to mark a spot, or as the planner opened from Saved. */
-type Over = 'marking' | 'planner' | null
+/** The big map lies over a tab: to mark a spot, to add a place, or as the planner opened from Saved. */
+type Over = 'marking' | 'adding' | 'planner' | null
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('nearby')
@@ -82,6 +87,9 @@ export default function App() {
   // Set while the user shows on the map where they stand: the next tap is the
   // answer. It holds the moment they began, so the map shows the shade of now.
   const [marking, setMarking] = useState<Date | null>(null)
+  // The same while the user chooses a place of their own; at night, the coming midday.
+  const [adding, setAdding] = useState<Date | null>(null)
+  const choosing = marking ?? adding
 
   // Once the user has let the app find them, it does so by itself on opening.
   useEffect(() => {
@@ -125,6 +133,7 @@ export default function App() {
   const plannerAreas = useMemo(() => (pendingArea ? [...saved, pendingArea] : saved), [saved, pendingArea])
   const favourites = useFavourites(plannerAreas)
   const alerts = useSunAlerts(favourites.favourites, online)
+  useSunWidget(favourites.favourites, online)
   const [buildings, setBuildings] = useState<Building[]>([])
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
   const [showSunHours, setShowSunHours] = useStoredBoolean('sunspot:sun-hours', false)
@@ -171,11 +180,12 @@ export default function App() {
   const opener = useRef<HTMLElement | null>(null)
   const uncover = useCallback(() => {
     setPlaying(false)
-    if (marking) setPoint(null)
+    if (choosing) setPoint(null)
     setMarking(null)
+    setAdding(null)
     setOver(null)
     setView(null)
-  }, [marking])
+  }, [choosing])
   useEffect(() => {
     const onBack = () => {
       layered.current = false
@@ -185,14 +195,18 @@ export default function App() {
     return () => window.removeEventListener('popstate', onBack)
   }, [uncover])
   // An alert is about the saved places.
-  useEffect(
-    () =>
-      onAlertTap(() => {
-        if (layered.current) window.history.back()
-        setTab('saved')
-      }),
-    [],
-  )
+  useEffect(() => {
+    const openFromOutside = (next: Tab) => {
+      if (layered.current) window.history.back()
+      setTab(next)
+    }
+    const stopAlerts = onAlertTap(() => openFromOutside('saved'))
+    const stopWidget = onWidgetTap(openFromOutside)
+    return () => {
+      stopAlerts()
+      stopWidget()
+    }
+  }, [])
   // Back on the list, screen readers and keyboards go on from the row that was opened.
   useEffect(() => {
     if (view) return
@@ -248,6 +262,17 @@ export default function App() {
     setMapStarted(true)
     if (start === null) setAskStart(true)
     else if (start.mode === 'gps') locate()
+  }
+
+  /** Let the user choose a place on the map, starting at a spot when one is given. */
+  const startAdding = (spot?: Position) => {
+    const known = spot ? { lon: spot[0], lat: spot[1] } : me ? { lon: me[0], lat: me[1] } : readLastPosition()
+    const around = known ?? place
+    if (known) setPlace({ ...known, label: 'My location' })
+    setPoint(spot ? { lon: spot[0], lat: spot[1] } : null)
+    setAdding(savedMoment(new Date(), [around.lon, around.lat], Intl.DateTimeFormat().resolvedOptions().timeZone).at)
+    setMapStarted(true)
+    goOver('adding')
   }
 
   const startMarking = () => {
@@ -403,6 +428,7 @@ export default function App() {
         active={inFront('here')}
         onLocate={locateSpot}
         onMark={startMarking}
+        onKeep={startAdding}
         onOpen={openView}
       />
       <SavedScreen
@@ -418,6 +444,7 @@ export default function App() {
         onBasemap={setBasemap}
         onOpen={openView}
         onRemove={(gone) => favourites.toggle({ place: gone, point: gone.seat })}
+        onAdd={() => startAdding()}
         onPlanner={openPlanner}
       />
       {view && (
@@ -429,12 +456,12 @@ export default function App() {
           onBack={goBack}
         />
       )}
-      <div className={`map-tab${over ? '' : ' is-away'}${marking ? ' is-marking' : ''}`}>
+      <div className={`map-tab${over ? '' : ' is-away'}${choosing ? ' is-marking' : ''}${adding ? ' is-adding' : ''}`}>
       {mapStarted && (
         <MapView
           center={place}
-          fromAbove={marking !== null}
-          sunTime={marking ?? sunTime}
+          fromAbove={choosing !== null}
+          sunTime={choosing ?? sunTime}
           date={date}
           timezone={timezone}
           windowStartMin={startMin}
@@ -454,10 +481,28 @@ export default function App() {
               return
             }
             setPoint(selected)
-            setPanelOpen(true)
+            if (!adding) setPanelOpen(true)
           }}
           onBuildingsChange={setBuildings}
           onViewChange={onViewChange}
+        />
+      )}
+      {adding && (
+        <AddPlace
+          near={viewCentre ?? place}
+          point={point}
+          onFound={(found, label) => {
+            setPlace({ ...found, label })
+            setPoint(found)
+          }}
+          onLocate={locate}
+          locating={geo.status === 'locating'}
+          locateMessage={geo.status === 'error' ? geo.message : null}
+          onSave={(found) => {
+            favourites.add(found)
+            openTab('saved')
+          }}
+          onCancel={goBack}
         />
       )}
       {marking && (

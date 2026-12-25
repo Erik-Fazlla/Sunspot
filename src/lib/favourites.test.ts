@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isFavourite, parseFavourites, readFavourites, toggleFavourite, writeFavourites, type Favourite } from './favourites'
-import type { NearbyPlace, PlaceAnswer } from './places'
+import { addFavourite, isFavourite, parseFavourites, readFavourites, toggleFavourite, writeFavourites, type Favourite } from './favourites'
+import { ownPlace, type NearbyPlace, type PlaceAnswer } from './places'
 
 const square: NearbyPlace = { id: 'a', name: 'Πλατεία Ναυαρίνου', kind: 'square', point: [22.9485, 40.632] }
 const cafe: NearbyPlace = { id: 'b', name: 'Kafeneio', kind: 'cafe', point: [22.95, 40.633] }
@@ -41,6 +41,23 @@ describe('parseFavourites', () => {
       { ...good, seat: ['22', '40'] },
     ]
     expect(parseFavourites(JSON.stringify([...bad, good]))).toEqual([good])
+  })
+})
+
+describe('places of the user’s own', () => {
+  const bench = ownPlace(' Bench ', [22.95, 40.633])
+
+  it('are stored and read back', () => {
+    const list = addFavourite([], found(bench))
+    expect(list[0]).toMatchObject({ name: 'Bench', kind: 'own', point: [22.95, 40.633] })
+    expect(parseFavourites(JSON.stringify(list))).toEqual(list)
+  })
+
+  it('are kept apart across a street and never doubled at one spot', () => {
+    const across = ownPlace('Bench', [22.95, 40.6331])
+    const list = addFavourite(addFavourite([saved(cafe)], found(bench)), found(across))
+    expect(list.map(({ id }) => id)).toEqual([across.id, bench.id, cafe.id])
+    expect(addFavourite(list, found(bench)).map(({ id }) => id)).toEqual([bench.id, across.id, cafe.id])
   })
 })
 

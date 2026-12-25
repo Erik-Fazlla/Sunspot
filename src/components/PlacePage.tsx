@@ -19,6 +19,7 @@ const WHERE: Record<PlaceKind, string> = {
   cafe: 'This is for the street side of the café.',
   park: 'This is for the middle of the park.',
   square: 'This is for the middle of the square.',
+  own: 'This is for the spot you chose.',
 }
 
 const SKY: Record<Cloud, string> = {

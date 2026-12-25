@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A white band with one line: a message, or the way into the app. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_action"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="2dp"
+    android:layout_weight="1"
+    android:background="@drawable/widget_plain"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center_vertical"
+    android:maxLines="3"
+    android:paddingStart="16dp"
+    android:paddingEnd="12dp"
+    android:textColor="#1B2233"
+    android:textSize="15sp" />

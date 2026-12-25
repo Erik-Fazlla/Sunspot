@@ -35,7 +35,7 @@ interface Props {
 
 type Want = 'sun' | 'shade'
 
-const KIND: Record<PlaceKind, string> = { cafe: 'Café', park: 'Park', square: 'Square' }
+const KIND: Record<PlaceKind, string> = { cafe: 'Café', park: 'Park', square: 'Square', own: 'Your place' }
 const CAFES_AT_A_TIME = 12
 /** "Now" moves on in steps, so the list does not reshuffle while it is being read. */
 const NOW_STEP_MS = 5 * 60_000

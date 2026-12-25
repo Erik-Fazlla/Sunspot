@@ -24,6 +24,8 @@ export interface SavedScreenProps {
   onBasemap: (basemap: 'map' | 'satellite') => void
   onOpen: (view: PlaceView) => void
   onRemove: (favourite: Favourite) => void
+  /** Choose a place on the map. */
+  onAdd: () => void
   /** Open the older 3D planner. */
   onPlanner: () => void
 }
@@ -42,6 +44,7 @@ export function SavedScreen({
   onBasemap,
   onOpen,
   onRemove,
+  onAdd,
   onPlanner,
 }: SavedScreenProps) {
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -55,7 +58,7 @@ export function SavedScreen({
     <main className="saved-screen" hidden={!active}>
       <h1>Saved</h1>
       {favourites.length === 0 ? (
-        <p className="saved-screen__none">Open a place and tap Save to keep it here.</p>
+        <p className="saved-screen__none">Open a place in Nearby and tap Save, or add one of your own.</p>
       ) : (
         <>
           <p className="saved-screen__when">{moment?.label}</p>
@@ -89,6 +92,9 @@ export function SavedScreen({
           </ul>
         </>
       )}
+      <button type="button" className="here__second saved-screen__add" onClick={onAdd}>
+        Add your own place
+      </button>
       {storeError && (
         <p className="saved-screen__note" role="alert">
           {storeError}

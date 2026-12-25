@@ -21,7 +21,7 @@ export type KeepState =
 
 export const FAVOURITES_KEY = 'sunspot:favourites'
 
-const KINDS: readonly unknown[] = ['cafe', 'park', 'square'] satisfies PlaceKind[]
+const KINDS: readonly unknown[] = ['cafe', 'park', 'square', 'own'] satisfies PlaceKind[]
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 const isWithin = (value: unknown, limit: number): value is number =>
@@ -68,9 +68,15 @@ export function writeFavourites(list: Favourite[]): boolean {
 export const isFavourite = (list: Favourite[], place: NearbyPlace): boolean =>
   list.some((favourite) => isSamePlace(favourite, place))
 
-/** The list without the place when it is there, else with it added. Newest first. */
-export function toggleFavourite(list: Favourite[], { place, point }: Pick<PlaceAnswer, 'place' | 'point'>): Favourite[] {
-  if (isFavourite(list, place)) return list.filter((favourite) => !isSamePlace(favourite, place))
+/** The list with the place at the top. Saving it again moves it there. */
+export function addFavourite(list: Favourite[], { place, point }: Pick<PlaceAnswer, 'place' | 'point'>): Favourite[] {
   const { id, name, kind } = place
-  return [{ id, name, kind, point: place.point, seat: point }, ...list]
+  const others = list.filter((favourite) => !isSamePlace(favourite, place))
+  return [{ id, name, kind, point: place.point, seat: point }, ...others]
+}
+
+/** The list without the place when it is there, else with it added. Newest first. */
+export function toggleFavourite(list: Favourite[], found: Pick<PlaceAnswer, 'place' | 'point'>): Favourite[] {
+  if (isFavourite(list, found.place)) return list.filter((favourite) => !isSamePlace(favourite, found.place))
+  return addFavourite(list, found)
 }

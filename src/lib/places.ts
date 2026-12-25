@@ -8,7 +8,8 @@ import { isPointInShade, metersToDegrees, type Building } from './shadow'
 import { getSunPosition, getSunTimes } from './sun'
 import { addDays, formatMinutes, parseTimeInput, todayInTz, zonedToUtc } from './time'
 
-export type PlaceKind = 'cafe' | 'park' | 'square'
+/** `own` is a spot the user chose and named; the others come from the map. */
+export type PlaceKind = 'cafe' | 'park' | 'square' | 'own'
 
 export interface NearbyPlace {
   id: string
@@ -47,6 +48,9 @@ export const walkMinutes = (metres: number) => Math.max(1, Math.round((metres * 
 /** The same name closer than this is the same place, seen in two tiles. */
 const SAME_CAFE_M = 30
 const SAME_AREA_M = 250
+/** Two spots of the user's own can be on either side of a street. */
+const SAME_OWN_M = 3
+const SAME_M: Record<PlaceKind, number> = { cafe: SAME_CAFE_M, park: SAME_AREA_M, square: SAME_AREA_M, own: SAME_OWN_M }
 
 const nameKey = (name: string) =>
   name
@@ -64,8 +68,14 @@ export function isSamePlace(a: Pick<NearbyPlace, 'name' | 'kind' | 'point'>, b: 
   return (
     a.kind === b.kind &&
     nameKey(a.name) === nameKey(b.name) &&
-    distanceM(a.point, b.point) < (a.kind === 'cafe' ? SAME_CAFE_M : SAME_AREA_M)
+    distanceM(a.point, b.point) < SAME_M[a.kind]
   )
+}
+
+/** A spot the user chose on the map, under the name they gave it. */
+export function ownPlace(name: string, point: Position): NearbyPlace {
+  const id = `own:${nameKey(name)}@${point[1].toFixed(5)},${point[0].toFixed(5)}`
+  return { id, name: name.trim(), kind: 'own', point }
 }
 
 /**

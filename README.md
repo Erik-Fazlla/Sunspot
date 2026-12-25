@@ -52,6 +52,11 @@ The app has three tabs. It opens on **Nearby**.
 - The places you saved, each with what the sun does there now (after dark: the
   coming midday). The list stays on the device (`sunspot:favourites` in
   `localStorage`).
+- **Add your own place**: search or tap any spot on the map and give it a name.
+  Here has *Save this spot* for where you are standing.
+- **Home-screen widget** (Android): sun or shade at up to five saved places and
+  until when. The app works out the coming seven days each time it is opened;
+  the widget needs no connection and never asks for your location.
 - **Work without internet** (on by default) keeps the map, buildings and a
   7-day forecast around each saved place on the device.
 - **Daily sun plan** (Android app only, off by default) is one message a day: which

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  addFavourite,
   isFavourite,
   readFavourites,
   toggleFavourite,
@@ -42,6 +43,7 @@ const STORE_ERROR = 'This device would not store your saved places. They will be
 export function useFavourites(plannerAreas: SavedPlace[]): {
   favourites: Favourite[]
   toggle: (found: Pick<PlaceAnswer, 'place' | 'point'>) => void
+  add: (found: Pick<PlaceAnswer, 'place' | 'point'>) => void
   isSaved: (place: NearbyPlace) => boolean
   offline: boolean
   setOffline: (on: boolean) => void
@@ -59,11 +61,19 @@ export function useFavourites(plannerAreas: SavedPlace[]): {
 
   // The list as of the last toggle, which may not be on screen yet.
   const latest = useRef(favourites)
-  const toggle = useCallback((found: Pick<PlaceAnswer, 'place' | 'point'>) => {
-    latest.current = toggleFavourite(latest.current, found)
-    setFavourites(latest.current)
-    setStoreError(writeFavourites(latest.current) ? null : STORE_ERROR)
+  const change = useCallback((next: Favourite[]) => {
+    latest.current = next
+    setFavourites(next)
+    setStoreError(writeFavourites(next) ? null : STORE_ERROR)
   }, [])
+  const toggle = useCallback(
+    (found: Pick<PlaceAnswer, 'place' | 'point'>) => change(toggleFavourite(latest.current, found)),
+    [change],
+  )
+  const add = useCallback(
+    (found: Pick<PlaceAnswer, 'place' | 'point'>) => change(addFavourite(latest.current, found)),
+    [change],
+  )
   const isSaved = useCallback((place: NearbyPlace) => isFavourite(favourites, place), [favourites])
 
   // Before the effect below, so no file is removed without knowing the planner's areas.
@@ -71,5 +81,5 @@ export function useFavourites(plannerAreas: SavedPlace[]): {
   // Also runs when the app opens and when the connection returns, which is when a failure is tried again.
   useEffect(() => keeper.want({ favourites, offline, online }), [favourites, offline, online])
 
-  return { favourites, toggle, isSaved, offline, setOffline, keep, storeError, keptAreas }
+  return { favourites, toggle, add, isSaved, offline, setOffline, keep, storeError, keptAreas }
 }

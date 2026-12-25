@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { Position } from 'geojson'
 import { useSky } from '../hooks/useSky'
 import { useNow } from '../hooks/useNow'
 import type { SpotState } from '../hooks/useSpot'
@@ -20,6 +21,8 @@ interface Props {
   onLocate: () => void
   /** Let the user mark where they stand on the map. */
   onMark: () => void
+  /** Keep the spot the user stands on. */
+  onKeep: (point: Position) => void
   /** Open one place in full. */
   onOpen: (view: PlaceView) => void
 }
@@ -43,7 +46,7 @@ function detail(answer: HereAnswer): string {
 }
 
 /** One question: am I in the sun here, and until when? */
-export function HereScreen({ state, around, active, onLocate, onMark, onOpen }: Props) {
+export function HereScreen({ state, around, active, onLocate, onMark, onKeep, onOpen }: Props) {
   const now = useNow()
   // The user is standing here, so the phone's own clock is the right one.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -152,9 +155,14 @@ export function HereScreen({ state, around, active, onLocate, onMark, onOpen }: 
               </strong>
             </button>
           )}
-          <button type="button" className="here__link" onClick={onMark}>
-            Wrong spot? Mark it on the map
-          </button>
+          <div className="here__links">
+            <button type="button" className="here__link" onClick={onMark}>
+              Wrong spot? Mark it on the map
+            </button>
+            <button type="button" className="here__link" onClick={() => onKeep(spot.point)}>
+              Save this spot
+            </button>
+          </div>
           <div className="here__gap" />
 
           {answer.state === 'night' ? (

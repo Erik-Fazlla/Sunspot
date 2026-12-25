@@ -4,4 +4,13 @@
     <string name="title_activity_main">Sunspot</string>
     <string name="package_name">io.github.erikfazlla.sunspot</string>
     <string name="custom_url_scheme">io.github.erikfazlla.sunspot</string>
+    <string name="widget_name">Sun at your places</string>
+    <string name="widget_description">Sun or shade at your saved places, and until when</string>
+    <string name="widget_empty">Save a place in Sunspot to see its sun here</string>
+    <string name="widget_old">Open Sunspot for the coming days</string>
+    <string name="widget_here">Check where I am</string>
+    <string name="widget_sample_one">Café on the corner</string>
+    <string name="widget_sample_sun">Sun until 15:40</string>
+    <string name="widget_sample_two">The square</string>
+    <string name="widget_sample_shade">Shade until 12:10</string>
 </resources>
