@@ -21,9 +21,9 @@ export function StartPicker({ current, near, onChoose, onClose }: Props) {
     <div className="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div className="start__card">
         <span className="brand__mark start__mark" aria-hidden="true" />
-        <h2 id="start-title">Where should Sunspot open?</h2>
+        <h2 id="start-title">Where should the map open?</h2>
         <p className="start__lead">
-          Choose what the map shows every time you open the app. You can change it later under “Where”.
+          Choose what this map shows first. You can change it later under “Where”.
         </p>
 
         <button type="button" className="start__option" onClick={useLocation}>

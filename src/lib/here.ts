@@ -9,6 +9,11 @@ import { isPointInShade, metersToDegrees, pointInRing, type Building } from './s
 import { compassPoint, getSunPosition, getSunTimes } from './sun'
 import { addDays, formatTimeInTz, todayInTz, tzOffsetMinutes, zonedToUtc } from './time'
 
+/** "SW" -> "south-west", for sentences. */
+export const SIDE_NAME: Record<string, string> = {
+  N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west',
+}
+
 export interface HereAnswer {
   state: SampleState
   /** Minutes after midnight when it changes, or null when it lasts until the sun goes down. */
@@ -52,7 +57,7 @@ function circle([lon, lat]: Position, radiusM: number, count = DIRECTIONS): Posi
   })
 }
 
-const isInside = (point: Position, buildings: Building[]) =>
+export const isInside = (point: Position, buildings: Building[]) =>
   buildings.some(
     ({ bbox, ring }) =>
       point[0] >= bbox[0] && point[0] <= bbox[2] && point[1] >= bbox[1] && point[1] <= bbox[3] && pointInRing(point, ring),

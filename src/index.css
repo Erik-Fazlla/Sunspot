@@ -225,6 +225,335 @@ p {
   font-size: 16px;
 }
 
+/* ---------- nearby ---------- */
+
+.nearby {
+  position: absolute;
+  inset: 0 0 var(--tabs);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* Kept, not removed: the map would have to start again. */
+.nearby.is-away {
+  visibility: hidden;
+}
+
+.nearby__map {
+  flex: 0 0 54%;
+  position: relative;
+  /* Its own layer, so pins stay under the buttons above it. */
+  isolation: isolate;
+  background: #ecebe6;
+}
+
+.app .places-map {
+  position: absolute;
+  inset: 0;
+}
+
+/* Above the sheet's rounded corners, which cover the map's lower edge. */
+.places-map .maplibregl-ctrl-bottom-left {
+  bottom: 24px;
+}
+
+.nearby__bar {
+  position: absolute;
+  top: calc(12px + var(--safe-top));
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.nearby__bar > * {
+  pointer-events: auto;
+}
+
+.nearby__want {
+  display: flex;
+  padding: 4px;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(20, 26, 45, 0.22);
+}
+
+.nearby__want button {
+  height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.nearby__want .is-sun[aria-pressed='true'] {
+  background: #ffc21a;
+}
+
+.nearby__want .is-shade[aria-pressed='true'] {
+  background: #34437f;
+  color: #fff;
+}
+
+.nearby__time {
+  appearance: none;
+  height: 52px;
+  max-width: 190px;
+  padding: 0 40px 0 18px;
+  border: 0;
+  border-radius: 26px;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%231b2233' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 18px center;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  box-shadow: 0 3px 12px rgba(20, 26, 45, 0.22);
+}
+
+.nearby__list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: -24px;
+  padding: 20px 20px 16px;
+  overflow-y: auto;
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+}
+
+.nearby__list h1 {
+  margin-bottom: 8px;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.nearby__list p {
+  margin-bottom: 10px;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.nearby__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nearby__list li button {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid #e4e6ec;
+  background: none;
+  text-align: left;
+}
+
+.nearby__place,
+.nearby__until {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.nearby__place {
+  flex: 1;
+  min-width: 0;
+}
+
+.nearby__place strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.nearby__until {
+  align-items: flex-end;
+}
+
+.nearby__until strong {
+  font-size: 22px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.nearby__list .here__second {
+  width: 100%;
+  border: 0;
+}
+
+.me-dot {
+  width: 20px;
+  height: 20px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #2f5fd0;
+  z-index: 2;
+  box-shadow: 0 0 0 7px rgba(47, 95, 208, 0.25);
+  pointer-events: none;
+}
+
+.place-pin {
+  height: 40px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 20px;
+  font-family: 'Commissioner Variable', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(20, 26, 45, 0.35);
+}
+
+.place-pin--sun {
+  z-index: 1;
+  background: #ffc21a;
+  color: #1b2233;
+}
+
+.place-pin--shade {
+  z-index: 1;
+  background: #34437f;
+  color: #fff;
+}
+
+.place-pin.is-dot {
+  z-index: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 3px solid #fff;
+  font-size: 0;
+}
+
+.place-page {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.place-page--sun {
+  background: #ffc21a;
+}
+
+.place-page--shade {
+  background: #34437f;
+  color: #fff;
+}
+
+.place-page header {
+  padding: calc(12px + var(--safe-top)) 20px 28px;
+}
+
+.place-page__back {
+  min-height: 48px;
+  margin-bottom: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.place-page__name {
+  margin-bottom: 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.place-page h1 {
+  font-size: clamp(40px, 13vw, 54px);
+  line-height: 1;
+  font-weight: 700;
+}
+
+.place-page__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 20px 16px;
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.place-page h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.place-page__small {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.place-page .here__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 18px;
+  text-decoration: none;
+}
+
+.day-bar {
+  display: flex;
+  height: 52px;
+  border-radius: 14px;
+  overflow: hidden;
+  font-weight: 600;
+}
+
+.day-bar span {
+  flex-basis: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-indent: 14px;
+}
+
+.day-bar__sun {
+  background: #ffc21a;
+}
+
+.day-bar__shade {
+  background: #34437f;
+  color: #fff;
+}
+
+.day-bar__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
 .here__gap {
   flex: 1;
 }

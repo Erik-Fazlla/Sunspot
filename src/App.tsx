@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BasemapControl, LayerToggles } from './components/LayerToggles'
 import { HereScreen } from './components/HereScreen'
+import { NearbyScreen } from './components/NearbyScreen'
 import { MapView, type Basemap, type LngLat } from './components/MapView'
 import { ResultCard } from './components/ResultCard'
 import { SearchBox } from './components/SearchBox'
@@ -53,10 +54,10 @@ import { addDays, diffDays, formatDateLabel, formatMinutes, todayInTz, zonedToUt
 
 type GeoState = { status: 'idle' } | { status: 'locating' } | { status: 'error'; message: string }
 
-type Tab = 'here' | 'map'
+type Tab = 'nearby' | 'here' | 'map'
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('here')
+  const [tab, setTab] = useState<Tab>('nearby')
   // The 3D map is costly to start, so it waits until it is first asked for.
   const [mapStarted, setMapStarted] = useState(false)
   const { state: spotState, locate: locateSpot, mark: markSpot } = useSpot()
@@ -144,12 +145,15 @@ export default function App() {
     else if (start.mode === 'gps') locate()
   }
 
-  const openHere = () => {
+  const open = (next: 'nearby' | 'here') => {
     setMarking(null)
-    setTab('here')
+    setTab(next)
   }
 
-  const startMarking = () => {
+  // Marking a spot returns to the screen that asked for it.
+  const [markedFrom, setMarkedFrom] = useState<'nearby' | 'here'>('here')
+  const startMarking = (from: 'nearby' | 'here') => {
+    setMarkedFrom(from)
     const known =
       spotState.status === 'ready'
         ? { lon: spotState.spot.point[0], lat: spotState.spot.point[1] }
@@ -278,7 +282,8 @@ export default function App() {
 
   return (
     <div className="app">
-      <HereScreen state={spotState} active={tab === 'here'} onLocate={locateSpot} onMark={startMarking} />
+      <NearbyScreen state={spotState} active={tab === 'nearby'} onLocate={locateSpot} onMark={() => startMarking('nearby')} />
+      <HereScreen state={spotState} active={tab === 'here'} onLocate={locateSpot} onMark={() => startMarking('here')} />
       <div className={`map-tab${tab === 'map' ? '' : ' is-away'}${marking ? ' is-marking' : ''}`}>
       {mapStarted && (
         <MapView
@@ -301,7 +306,7 @@ export default function App() {
             if (marking) {
               setPoint(null)
               markSpot(selected.lat, selected.lon)
-              openHere()
+              open(markedFrom)
               return
             }
             setPoint(selected)
@@ -318,7 +323,7 @@ export default function App() {
             type="button"
             onClick={() => {
               setPoint(null)
-              openHere()
+              open(markedFrom)
             }}
           >
             Cancel
@@ -561,7 +566,10 @@ export default function App() {
       </div>
 
       <nav className="tabs" aria-label="Main">
-        <button type="button" aria-current={tab === 'here' ? 'page' : undefined} onClick={openHere}>
+        <button type="button" aria-current={tab === 'nearby' ? 'page' : undefined} onClick={() => open('nearby')}>
+          Nearby
+        </button>
+        <button type="button" aria-current={tab === 'here' ? 'page' : undefined} onClick={() => open('here')}>
           Here
         </button>
         <button type="button" aria-current={tab === 'map' ? 'page' : undefined} onClick={openMap}>

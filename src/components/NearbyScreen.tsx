@@ -1,0 +1,229 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNow } from '../hooks/useNow'
+import { useSky } from '../hooks/useSky'
+import type { SpotState } from '../hooks/useSpot'
+import { useStoredChoice } from '../hooks/useStoredBoolean'
+import { useSurroundings } from '../hooks/useSurroundings'
+import {
+  firstChoice,
+  placesWorthIt,
+  timeChoices,
+  type PlaceAnswer,
+  type PlaceKind,
+} from '../lib/places'
+import { setBarsOver } from '../lib/systemBars'
+import { formatMinutes } from '../lib/time'
+import { FindingSpot } from './FindingSpot'
+import { PlacePage } from './PlacePage'
+import { PlacesMap } from './PlacesMap'
+
+interface Props {
+  state: SpotState
+  /** False while another tab is in front. */
+  active: boolean
+  onLocate: () => void
+  onMark: () => void
+}
+
+type Want = 'sun' | 'shade'
+
+const KIND: Record<PlaceKind, string> = { cafe: 'Café', park: 'Park', square: 'Square' }
+const CAFES_AT_A_TIME = 12
+/** "Now" moves on in steps, so the list does not reshuffle while it is being read. */
+const NOW_STEP_MS = 5 * 60_000
+
+const untilTime = ({ answer }: PlaceAnswer) => (answer.until === null ? 'sunset' : formatMinutes(answer.until))
+const untilLabel = (found: PlaceAnswer) => `until ${untilTime(found)}`
+
+/** Where near me is it sunny (or shady), and until when? */
+export function NearbyScreen({ state, active, onLocate, onMark }: Props) {
+  const now = useNow()
+  const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
+  const me = state.status === 'ready' ? state.spot.point : null
+  const { around, failed, retry } = useSurroundings(me)
+  const [want, setWant] = useStoredChoice<Want>('sunspot:want', 'sun', ['sun', 'shade'])
+
+  const nowStep = Math.floor(now.getTime() / NOW_STEP_MS) * NOW_STEP_MS
+  const choices = useMemo(() => (me ? timeChoices(new Date(nowStep), me, timeZone) : []), [me, nowStep, timeZone])
+  const [picked, setPicked] = useState<string | null>(null)
+  // A picked hour that has passed is no longer offered.
+  const choice = choices.find(({ value }) => value === picked) ?? firstChoice(choices)
+  const onTheWay = choice?.value === 'now'
+  const atMs = onTheWay ? nowStep : Number(choice?.value ?? nowStep)
+  const at = useMemo(() => new Date(atMs), [atMs])
+
+  const [cafes, setCafes] = useState(CAFES_AT_A_TIME)
+  // Everything the list depends on; a list for another question is not shown.
+  const question = useMemo(
+    () => (around && me && choice ? { around, me, at, onTheWay, want, cafes, timeZone } : null),
+    // `choice` only matters through `at` and `onTheWay`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [around, me, at, onTheWay, want, cafes, timeZone, choice === null],
+  )
+  const [result, setResult] = useState<{ question: typeof question; found: PlaceAnswer[]; more: boolean } | null>(null)
+  useEffect(() => {
+    if (!question) return
+    let cancelled = false
+    void placesWorthIt(question.around.places, question.around, question.me, question, () => cancelled).then((list) => {
+      if (list && !cancelled) setResult({ question, ...list })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [question])
+  const list = result && result.question === question ? result : null
+
+  const cloud = useSky(me?.[1] ?? 0, me?.[0] ?? 0, at, timeZone, me !== null && choice !== null)
+
+  // One place in full. It sits on the history, so the phone's back button closes it.
+  const [open, setOpen] = useState<PlaceAnswer | null>(null)
+  useEffect(() => {
+    const onBack = () => setOpen(null)
+    window.addEventListener('popstate', onBack)
+    return () => window.removeEventListener('popstate', onBack)
+  }, [])
+  const openPlace = (found: PlaceAnswer) => {
+    window.history.pushState({ place: found.place.id }, '')
+    setOpen(found)
+  }
+
+  const tone = open?.answer.state === 'shade' ? 'dark' : 'light'
+  useEffect(() => {
+    if (active) setBarsOver(tone)
+  }, [active, tone])
+
+  if (!me) {
+    return (
+      <main className="here here--plain" hidden={!active}>
+        <FindingSpot
+          state={state}
+          title="Where’s the sun near you?"
+          lead="Sunspot finds cafés, parks and squares in walking distance that are in the sun, or in the shade, and tells you until when."
+          onLocate={onLocate}
+          onMark={onMark}
+        />
+      </main>
+    )
+  }
+
+  const when = onTheWay ? 'now' : (choice?.label.replace('Tomorrow ', 'tomorrow at ').replace(/^(\d)/, 'at $1') ?? '')
+  return (
+    <main className={`nearby${active ? '' : ' is-away'}`}>
+      <div className="nearby__map">
+        {around && (
+          <PlacesMap
+            me={me}
+            found={list?.found ?? NONE}
+            buildings={around.buildings}
+            at={at}
+            want={want}
+            untilLabel={untilLabel}
+            onOpen={openPlace}
+          />
+        )}
+      </div>
+      <div className="nearby__bar">
+        <div className="nearby__want" role="group" aria-label="What are you after?">
+          {(['sun', 'shade'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`is-${option}`}
+              aria-pressed={want === option}
+              onClick={() => setWant(option)}
+            >
+              {option === 'sun' ? 'Sun' : 'Shade'}
+            </button>
+          ))}
+        </div>
+        {choice && (
+          <select
+            className="nearby__time"
+            aria-label="When"
+            value={choice.value}
+            onChange={(event) => setPicked(event.target.value)}
+          >
+            {choices.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <section className="nearby__list" aria-busy={!list && !failed}>
+        {failed ? (
+          <div role="alert">
+            <h1>No list yet</h1>
+            <p>The map around you could not be loaded. Check the connection and try again.</p>
+            <button type="button" className="here__second" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        ) : !list ? (
+          <h1 role="status">Looking around you…</h1>
+        ) : list.found.length === 0 ? (
+          <>
+            <h1>
+              No {want} nearby {when}
+            </h1>
+            <p>Nothing within a 13 minute walk has {want} for long enough. Try another time.</p>
+          </>
+        ) : (
+          <>
+            <h1>
+              In the {want} {when}, closest first
+            </h1>
+            {cloud && want === 'sun' && (
+              <p>
+                {cloud === 'some'
+                  ? 'Some cloud is forecast, so the sun may come and go.'
+                  : cloud === 'cloudy'
+                    ? 'But the forecast is cloudy, so don’t count on real sunshine.'
+                    : 'But rain is likely.'}
+              </p>
+            )}
+            <ul>
+              {list.found.map((found) => (
+                <li key={found.place.id}>
+                  <button type="button" onClick={() => openPlace(found)}>
+                    <span className="nearby__place">
+                      <strong>{found.place.name}</strong>
+                      <span>
+                        {KIND[found.place.kind]}, {found.walk} min walk
+                      </span>
+                    </span>
+                    <span className="nearby__until">
+                      <span>until</span>
+                      <strong>{untilTime(found)}</strong>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {list.more && (
+              <button type="button" className="here__second" onClick={() => setCafes((n) => n + CAFES_AT_A_TIME)}>
+                Show more cafés
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      {open && around && (
+        <PlacePage
+          found={open}
+          buildings={around.buildings}
+          timeZone={timeZone}
+          cloud={cloud}
+          onTheWay={onTheWay}
+          onBack={() => window.history.back()}
+        />
+      )}
+    </main>
+  )
+}
+
+/** One empty list, so the map is not redrawn for every new one. */
+const NONE: PlaceAnswer[] = []

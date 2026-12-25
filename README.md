@@ -9,7 +9,24 @@ service, so it costs nothing to host.
 
 ## What it does
 
-The app has two tabs. It opens on **Here**.
+The app has three tabs. It opens on **Nearby**.
+
+### Nearby
+
+- Cafés, parks and squares within about a 13 minute walk that are in the sun
+  (or in the shade), closest first, each with the time it lasts until. "Now"
+  is judged at the time you would arrive; you can also pick any daylight hour
+  today or tomorrow. A place is only listed if it lasts 15 minutes or more.
+- The map shows the same places with the shade of that moment. Tapping one
+  shows its sun and shade until sunset, and opens walking directions in Google
+  Maps.
+- Places come from the map tiles the app loads anyway
+  (`src/lib/nearbyBuildings.ts`), so there is no extra service. Many squares
+  are on the map only as the name of the streets around them; the middle of
+  those streets is used.
+- A café is marked inside its building, so the answer is for the pavement on
+  the side of the nearest street (`frontOf` in `src/lib/places.ts`). Whether
+  it has outside tables, or is open, is not known.
 
 ### Here
 
