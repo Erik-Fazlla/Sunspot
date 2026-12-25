@@ -3,26 +3,34 @@ import { useNow } from '../hooks/useNow'
 import { useSky } from '../hooks/useSky'
 import type { SpotState } from '../hooks/useSpot'
 import { useStoredChoice } from '../hooks/useStoredBoolean'
-import { useSurroundings } from '../hooks/useSurroundings'
+import type { Surroundings } from '../lib/nearbyBuildings'
 import {
   firstChoice,
   placesWorthIt,
   timeChoices,
   type PlaceAnswer,
   type PlaceKind,
+  type PlaceView,
 } from '../lib/places'
 import { setBarsOver } from '../lib/systemBars'
 import { formatMinutes } from '../lib/time'
 import { FindingSpot } from './FindingSpot'
-import { PlacePage } from './PlacePage'
+import type { Basemap } from './MapView'
 import { PlacesMap } from './PlacesMap'
 
 interface Props {
   state: SpotState
-  /** False while another tab is in front. */
+  /** What is in walking distance of the user; null until read. */
+  around: Surroundings | null
+  /** The surroundings could not be read. */
+  failed: boolean
+  retry: () => void
+  /** False while another screen is in front. */
   active: boolean
+  basemap: Basemap
   onLocate: () => void
   onMark: () => void
+  onOpen: (view: PlaceView) => void
 }
 
 type Want = 'sun' | 'shade'
@@ -36,11 +44,10 @@ const untilTime = ({ answer }: PlaceAnswer) => (answer.until === null ? 'sunset'
 const untilLabel = (found: PlaceAnswer) => `until ${untilTime(found)}`
 
 /** Where near me is it sunny (or shady), and until when? */
-export function NearbyScreen({ state, active, onLocate, onMark }: Props) {
+export function NearbyScreen({ state, around, failed, retry, active, basemap, onLocate, onMark, onOpen }: Props) {
   const now = useNow()
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
   const me = state.status === 'ready' ? state.spot.point : null
-  const { around, failed, retry } = useSurroundings(me)
   const [want, setWant] = useStoredChoice<Want>('sunspot:want', 'sun', ['sun', 'shade'])
 
   const nowStep = Math.floor(now.getTime() / NOW_STEP_MS) * NOW_STEP_MS
@@ -75,22 +82,18 @@ export function NearbyScreen({ state, active, onLocate, onMark }: Props) {
 
   const cloud = useSky(me?.[1] ?? 0, me?.[0] ?? 0, at, timeZone, me !== null && choice !== null)
 
-  // One place in full. It sits on the history, so the phone's back button closes it.
-  const [open, setOpen] = useState<PlaceAnswer | null>(null)
-  useEffect(() => {
-    const onBack = () => setOpen(null)
-    window.addEventListener('popstate', onBack)
-    return () => window.removeEventListener('popstate', onBack)
-  }, [])
   const openPlace = (found: PlaceAnswer) => {
-    window.history.pushState({ place: found.place.id }, '')
-    setOpen(found)
+    if (!around) return
+    onOpen({
+      found,
+      buildings: around.buildings,
+      heading: `${onTheWay ? 'From when you get there' : 'From then'} until sunset`,
+    })
   }
 
-  const tone = open?.answer.state === 'shade' ? 'dark' : 'light'
   useEffect(() => {
-    if (active) setBarsOver(tone)
-  }, [active, tone])
+    if (active) setBarsOver('light')
+  }, [active])
 
   if (!me) {
     return (
@@ -117,6 +120,7 @@ export function NearbyScreen({ state, active, onLocate, onMark }: Props) {
             buildings={around.buildings}
             at={at}
             want={want}
+            basemap={basemap}
             untilLabel={untilLabel}
             onOpen={openPlace}
           />
@@ -210,17 +214,6 @@ export function NearbyScreen({ state, active, onLocate, onMark }: Props) {
           </>
         )}
       </section>
-
-      {open && around && (
-        <PlacePage
-          found={open}
-          buildings={around.buildings}
-          timeZone={timeZone}
-          cloud={cloud}
-          onTheWay={onTheWay}
-          onBack={() => window.history.back()}
-        />
-      )}
     </main>
   )
 }

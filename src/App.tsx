@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BasemapControl, LayerToggles } from './components/LayerToggles'
 import { HereScreen } from './components/HereScreen'
 import { NearbyScreen } from './components/NearbyScreen'
+import { PlacePage } from './components/PlacePage'
 import { MapView, type Basemap, type LngLat } from './components/MapView'
 import { ResultCard } from './components/ResultCard'
 import { SearchBox } from './components/SearchBox'
@@ -11,8 +12,11 @@ import { TimeControls } from './components/TimeControls'
 import { TimeSlider } from './components/TimeSlider'
 import { WeatherPanel } from './components/WeatherPanel'
 import { SavedPlaces } from './components/SavedPlaces'
+import { SavedScreen } from './components/SavedScreen'
+import { useFavourites } from './hooks/useFavourites'
 import { useForecast, useTimezone } from './hooks/useForecast'
 import { useSpot } from './hooks/useSpot'
+import { useSurroundings } from './hooks/useSurroundings'
 import { useOnline } from './hooks/useOnline'
 import { useStoredBoolean, useStoredChoice, useStoredNumber } from './hooks/useStoredBoolean'
 import {
@@ -49,18 +53,27 @@ import {
 import { setBarsOver } from './lib/systemBars'
 import { hourSunFactor } from './lib/sunFactor'
 import type { Place } from './lib/geocode'
+import type { PlaceView } from './lib/places'
 import type { Building } from './lib/shadow'
 import { addDays, diffDays, formatDateLabel, formatMinutes, todayInTz, zonedToUtc } from './lib/time'
 
 type GeoState = { status: 'idle' } | { status: 'locating' } | { status: 'error'; message: string }
 
-type Tab = 'nearby' | 'here' | 'map'
+type Tab = 'nearby' | 'here' | 'saved'
+/** The big map lies over a tab: to mark a spot, or as the planner opened from Saved. */
+type Over = 'marking' | 'planner' | null
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('nearby')
+  const [over, setOver] = useState<Over>(null)
+  // One place in full, over whichever tab it was opened from.
+  const [view, setView] = useState<PlaceView | null>(null)
+  const inFront = (which: Tab) => tab === which && over === null && view === null
   // The 3D map is costly to start, so it waits until it is first asked for.
   const [mapStarted, setMapStarted] = useState(false)
   const { state: spotState, locate: locateSpot, mark: markSpot } = useSpot()
+  const me = spotState.status === 'ready' ? spotState.spot.point : null
+  const { around, failed: aroundFailed, retry: retryAround } = useSurroundings(me)
   // Set while the user shows on the map where they stand: the next tap is the
   // answer. It holds the moment they began, so the map shows the shade of now.
   const [marking, setMarking] = useState<Date | null>(null)
@@ -71,8 +84,12 @@ export default function App() {
   }, [locateSpot])
 
   useEffect(() => {
-    if (tab === 'map') setBarsOver('light')
-  }, [tab])
+    if (over !== null) setBarsOver('light')
+  }, [over])
+  const tone = view?.found.answer.state ?? null
+  useEffect(() => {
+    if (tone) setBarsOver(tone === 'sun' ? 'light' : 'dark')
+  }, [tone])
 
   // Where the map opens: the user's own choice, asked for on the first visit.
   const [start, setStart] = useState<StartChoice | null>(readStartChoice)
@@ -98,6 +115,7 @@ export default function App() {
   // The middle of the map, which the user may have dragged away from `place`.
   const [viewCentre, setViewCentre] = useState<LngLat | null>(null)
   const online = useOnline()
+  const favourites = useFavourites(saved)
   const [buildings, setBuildings] = useState<Building[]>([])
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
   const [showSunHours, setShowSunHours] = useStoredBoolean('sunspot:sun-hours', false)
@@ -135,25 +153,55 @@ export default function App() {
     )
   }, [])
 
+  // Whatever lies over a tab sits on the history, so the phone's back button closes it.
+  const layered = useRef(false)
+  const pushLayer = () => {
+    if (!layered.current) window.history.pushState({ over: true }, '')
+    layered.current = true
+  }
+  const uncover = useCallback(() => {
+    if (marking) setPoint(null)
+    setMarking(null)
+    setOver(null)
+    setView(null)
+  }, [marking])
+  useEffect(() => {
+    const onBack = () => {
+      layered.current = false
+      uncover()
+    }
+    window.addEventListener('popstate', onBack)
+    return () => window.removeEventListener('popstate', onBack)
+  }, [uncover])
+  /** Close whatever lies over the tab, from a button in the app. */
+  const goBack = () => {
+    uncover()
+    if (layered.current) window.history.back()
+  }
+  const goOver = (next: Over) => {
+    pushLayer()
+    setOver(next)
+  }
+  const openView = (next: PlaceView) => {
+    pushLayer()
+    setView(next)
+  }
+  const openTab = (next: Tab) => {
+    goBack()
+    setTab(next)
+  }
+
   // The map only looks for the user when that is what they chose. A fixed
   // start place is already on it, and the first time it asks where to open.
-  const openMap = () => {
-    setTab('map')
+  const openPlanner = () => {
+    goOver('planner')
     if (mapStarted) return
     setMapStarted(true)
     if (start === null) setAskStart(true)
     else if (start.mode === 'gps') locate()
   }
 
-  const open = (next: 'nearby' | 'here') => {
-    setMarking(null)
-    setTab(next)
-  }
-
-  // Marking a spot returns to the screen that asked for it.
-  const [markedFrom, setMarkedFrom] = useState<'nearby' | 'here'>('here')
-  const startMarking = (from: 'nearby' | 'here') => {
-    setMarkedFrom(from)
+  const startMarking = () => {
     const known =
       spotState.status === 'ready'
         ? { lon: spotState.spot.point[0], lat: spotState.spot.point[1] }
@@ -164,7 +212,7 @@ export default function App() {
     }
     setMarking(new Date())
     setMapStarted(true)
-    setTab('map')
+    goOver('marking')
   }
 
   const chooseStart = (choice: StartChoice) => {
@@ -218,7 +266,8 @@ export default function App() {
     const remaining = saved.filter((other) => other.id !== removed.id)
     setSaved(remaining)
     writeSavedPlaces(remaining)
-    void forgetPlaceOffline(removed, remaining)
+    // Places kept from the Saved tab may share its files.
+    void forgetPlaceOffline(removed, [...remaining, ...favourites.keptAreas])
   }
 
   const openSaved = (target: SavedPlace) => {
@@ -282,9 +331,48 @@ export default function App() {
 
   return (
     <div className="app">
-      <NearbyScreen state={spotState} active={tab === 'nearby'} onLocate={locateSpot} onMark={() => startMarking('nearby')} />
-      <HereScreen state={spotState} active={tab === 'here'} onLocate={locateSpot} onMark={() => startMarking('here')} />
-      <div className={`map-tab${tab === 'map' ? '' : ' is-away'}${marking ? ' is-marking' : ''}`}>
+      <NearbyScreen
+        state={spotState}
+        around={around}
+        failed={aroundFailed}
+        retry={retryAround}
+        active={inFront('nearby')}
+        basemap={basemap}
+        onLocate={locateSpot}
+        onMark={startMarking}
+        onOpen={openView}
+      />
+      <HereScreen
+        state={spotState}
+        around={around}
+        active={inFront('here')}
+        onLocate={locateSpot}
+        onMark={startMarking}
+        onOpen={openView}
+      />
+      <SavedScreen
+        favourites={favourites.favourites}
+        me={me}
+        active={inFront('saved')}
+        offline={favourites.offline}
+        onOffline={favourites.setOffline}
+        keep={favourites.keep}
+        storeError={favourites.storeError}
+        basemap={basemap}
+        onBasemap={setBasemap}
+        onOpen={openView}
+        onPlanner={openPlanner}
+      />
+      {view && (
+        <PlacePage
+          view={view}
+          basemap={basemap}
+          saved={favourites.isSaved(view.found.place)}
+          onSave={() => favourites.toggle(view.found)}
+          onBack={goBack}
+        />
+      )}
+      <div className={`map-tab${over ? '' : ' is-away'}${marking ? ' is-marking' : ''}`}>
       {mapStarted && (
         <MapView
           center={place}
@@ -304,9 +392,8 @@ export default function App() {
           point={point}
           onPointSelect={(selected) => {
             if (marking) {
-              setPoint(null)
               markSpot(selected.lat, selected.lon)
-              open(markedFrom)
+              goBack()
               return
             }
             setPoint(selected)
@@ -319,13 +406,7 @@ export default function App() {
       {marking && (
         <div className="marking" role="status">
           <strong>Tap where you’re standing</strong>
-          <button
-            type="button"
-            onClick={() => {
-              setPoint(null)
-              open(markedFrom)
-            }}
-          >
+          <button type="button" onClick={goBack}>
             Cancel
           </button>
         </div>
@@ -566,14 +647,14 @@ export default function App() {
       </div>
 
       <nav className="tabs" aria-label="Main">
-        <button type="button" aria-current={tab === 'nearby' ? 'page' : undefined} onClick={() => open('nearby')}>
+        <button type="button" aria-current={tab === 'nearby' ? 'page' : undefined} onClick={() => openTab('nearby')}>
           Nearby
         </button>
-        <button type="button" aria-current={tab === 'here' ? 'page' : undefined} onClick={() => open('here')}>
+        <button type="button" aria-current={tab === 'here' ? 'page' : undefined} onClick={() => openTab('here')}>
           Here
         </button>
-        <button type="button" aria-current={tab === 'map' ? 'page' : undefined} onClick={openMap}>
-          Map
+        <button type="button" aria-current={tab === 'saved' ? 'page' : undefined} onClick={() => openTab('saved')}>
+          Saved
         </button>
       </nav>
     </div>

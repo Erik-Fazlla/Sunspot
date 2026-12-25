@@ -1,18 +1,17 @@
 import { useMemo } from 'react'
-import type { Cloud } from '../hooks/useSky'
+import { useSky, type Cloud } from '../hooks/useSky'
 import { analyzePoint } from '../lib/analysis'
 import { minutesInTz, SIDE_NAME } from '../lib/here'
-import type { PlaceAnswer, PlaceKind } from '../lib/places'
-import type { Building } from '../lib/shadow'
+import type { PlaceKind, PlaceView } from '../lib/places'
 import { formatMinutes, parseTimeInput, todayInTz } from '../lib/time'
+import type { Basemap } from './MapView'
+import { SmallMap } from './SmallMap'
 
 interface Props {
-  found: PlaceAnswer
-  buildings: Building[]
-  timeZone: string
-  cloud: Cloud | null
-  /** The user set off now, rather than asking about a later hour. */
-  onTheWay: boolean
+  view: PlaceView
+  basemap: Basemap
+  saved: boolean
+  onSave: () => void
   onBack: () => void
 }
 
@@ -29,8 +28,11 @@ const SKY: Record<Cloud, string> = {
 }
 
 /** One place: what the sun does there from arriving until sunset. */
-export function PlacePage({ found, buildings, timeZone, cloud, onTheWay, onBack }: Props) {
+export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
+  const { found, buildings, heading } = view
   const { place, point, walk, arrival, answer } = found
+  const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
+  const cloud = useSky(point[1], point[0], arrival, timeZone, true)
   const start = minutesInTz(arrival, timeZone)
   const sunset = answer.sunset === null ? 1439 : (parseTimeInput(answer.sunset) ?? 1439)
 
@@ -59,7 +61,7 @@ export function PlacePage({ found, buildings, timeZone, cloud, onTheWay, onBack 
         </h1>
       </header>
       <div className="place-page__body">
-        <h2>{onTheWay ? 'From when you get there' : 'From then'} until sunset</h2>
+        <h2>{heading}</h2>
         <div>
           <div
             className="day-bar"
@@ -78,7 +80,7 @@ export function PlacePage({ found, buildings, timeZone, cloud, onTheWay, onBack 
           </div>
         </div>
         <p>
-          About {walk} min walk.
+          {walk !== null && `About ${walk} min walk.`}
           {answer.until !== null &&
             answer.state === 'sun' &&
             ` A building to the ${SIDE_NAME[answer.sunSide ?? 'S']} takes the sun at ${formatMinutes(answer.until)}.`}
@@ -88,7 +90,14 @@ export function PlacePage({ found, buildings, timeZone, cloud, onTheWay, onBack 
           {WHERE[place.kind]}
           {answer.nearEdge && ' A few steps away it may be different.'} Trees and awnings aren’t counted.
         </p>
-        <div className="here__gap" />
+        <SmallMap
+          point={point}
+          buildings={buildings}
+          at={arrival}
+          state={answer.state}
+          basemap={basemap}
+          label={`Where ${place.name} is on the map`}
+        />
         <a
           className="here__main"
           href={`https://www.google.com/maps/dir/?api=1&destination=${point[1].toFixed(6)},${point[0].toFixed(6)}&travelmode=walking`}
@@ -97,6 +106,9 @@ export function PlacePage({ found, buildings, timeZone, cloud, onTheWay, onBack 
         >
           Walk there
         </a>
+        <button type="button" className="here__second" aria-pressed={saved} onClick={onSave}>
+          {saved ? 'Saved ✓' : 'Save'}
+        </button>
       </div>
     </div>
   )

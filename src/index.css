@@ -444,9 +444,203 @@ p {
   font-size: 0;
 }
 
-.place-page {
+/* ---------- saved ---------- */
+
+.saved-screen {
+  position: absolute;
+  inset: 0 0 var(--tabs);
+  padding: calc(28px + var(--safe-top)) max(20px, calc(50vw - 230px)) 20px;
+  overflow-y: auto;
+  background: #fff;
+  color: var(--ink);
+}
+
+.saved-screen[hidden] {
+  display: none;
+}
+
+.saved-screen h1 {
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 700;
+}
+
+.saved-screen h2 {
+  margin: 34px 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.saved-screen__when,
+.saved-screen__none,
+.saved-screen__note {
+  margin-top: 6px;
+  font-size: 17px;
+  color: var(--ink-soft);
+}
+
+.saved-screen__none {
+  margin-top: 14px;
+}
+
+.saved-screen__note {
+  color: var(--danger);
+}
+
+.saved-screen__list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-row,
+.setting {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid #e4e6ec;
+  background: none;
+  font-size: 17px;
+  color: var(--ink);
+  text-align: left;
+}
+
+.saved-row strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.saved-row:disabled {
+  color: var(--ink);
+}
+
+/* The answer in the colour of what it says, as on the map. */
+.saved-row__until {
+  flex: none;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.saved-row__until--sun {
+  background: #ffc21a;
+}
+
+.saved-row__until--shade {
+  background: #34437f;
+  color: #fff;
+}
+
+.saved-row__until--none {
+  padding: 0;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.setting__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting__text strong {
+  font-weight: 600;
+}
+
+.setting__text span {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.setting__knob {
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: 16px;
+  background: #737b8f;
+  transition: background-color 0.2s;
+}
+
+.setting__knob::after {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 4px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s var(--ease);
+}
+
+[aria-checked='true'] > .setting__knob {
+  background: var(--ink);
+}
+
+[aria-checked='true'] > .setting__knob::after {
+  transform: translateX(20px);
+}
+
+.setting--link {
+  font-weight: 600;
+}
+
+.stay-longer {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--ink);
+  font-size: 15px;
+  color: #fff;
+  text-align: left;
+}
+
+.stay-longer strong {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.small-map {
+  position: relative;
+  flex: 1 0 150px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ecebe6;
+}
+
+.app .small-map__canvas {
   position: absolute;
   inset: 0;
+}
+
+.small-map__dot {
+  width: 24px;
+  height: 24px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #34437f;
+  box-shadow: 0 2px 8px rgba(20, 26, 45, 0.5);
+}
+
+.small-map__dot--sun {
+  background: #ffc21a;
+}
+
+.place-page {
+  position: absolute;
+  inset: 0 0 var(--tabs);
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -509,6 +703,11 @@ p {
 .place-page__small {
   font-size: 15px;
   color: var(--ink-soft);
+}
+
+.place-page .here__second {
+  flex: none;
+  border: 0;
 }
 
 .place-page .here__main {

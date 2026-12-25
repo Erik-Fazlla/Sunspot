@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { AttributionControl, LngLatBounds, Map as MapLibreMap, Marker, type CanvasSource } from 'maplibre-gl'
+import { LngLatBounds, Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { Position } from 'geojson'
-import { applyCleanBasemap } from '../lib/basemap'
-import { BUILDING_3D_LAYER, MAP_STYLE_URL, MAX_SHADOW_LENGTH_M } from '../lib/constants'
-import { pixelRatio, throughStore } from '../lib/mapEngine'
-import { SHADE_OPACITY } from '../lib/overlay'
+import { createFlatMap, drawShade, showPhoto } from '../lib/flatMap'
 import type { PlaceAnswer } from '../lib/places'
-import { metersToDegrees, shadowOffset, shadowRibbons, type Building } from '../lib/shadow'
-import { extentCorners, paintShadows, SHADE_FILL, SHADOW_CANVAS_PX, shadowExtent } from '../lib/shadowCanvas'
-import { getSunPosition } from '../lib/sun'
+import type { Building } from '../lib/shadow'
+import type { Basemap } from './MapView'
 
 interface Props {
   me: Position
@@ -17,54 +13,33 @@ interface Props {
   /** The moment whose shade is drawn. */
   at: Date
   want: 'sun' | 'shade'
+  /** The drawn map, or a satellite photo under the shade. */
+  basemap: Basemap
   untilLabel: (found: PlaceAnswer) => string
   onOpen: (found: PlaceAnswer) => void
 }
 
-const SHADE = 'sunspot-shade'
+/** Walking distance: how far around the user shade is drawn. */
+const REACH_M = 500
 /** The closest places shown when the map opens; the rest are a pinch away. */
 const IN_VIEW = 8
 /** A pin with a time on it, in pixels, with a little air around it. */
 const PIN = { width: 104, height: 50 }
 
 /** Where the places on the list are, seen from above with the shade of that moment. */
-export function PlacesMap({ me, found, buildings, at, want, untilLabel, onOpen }: Props) {
+export function PlacesMap({ me, found, buildings, at, want, basemap, untilLabel, onOpen }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
+  const satellite = basemap === 'satellite'
   const latest = useRef({ untilLabel, onOpen })
   useEffect(() => {
     latest.current = { untilLabel, onOpen }
   })
 
   useEffect(() => {
-    const map = new MapLibreMap({
-      container: containerRef.current!,
-      style: MAP_STYLE_URL,
-      center: [me[0], me[1]],
-      zoom: 16,
-      pitchWithRotate: false,
-      dragRotate: false,
-      touchPitch: false,
-      pixelRatio: pixelRatio(),
-      transformRequest: throughStore,
-      attributionControl: false,
-    })
-    map.touchZoomRotate.disableRotation()
-    map.addControl(new AttributionControl({ compact: true }), 'bottom-left')
-    map.on('error', (e) => console.error('[places map]', e.error?.message ?? e))
-    map.on('load', () => {
-      applyCleanBasemap(map as unknown as Parameters<typeof applyCleanBasemap>[0])
-      if (map.getLayer(BUILDING_3D_LAYER)) {
-        map.setPaintProperty(BUILDING_3D_LAYER, 'fill-extrusion-color', '#efeae0')
-        map.setPaintProperty(BUILDING_3D_LAYER, 'fill-extrusion-opacity', 0.94)
-      }
-      // The credits start folded behind their "i" button.
-      const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
-      credits?.classList.remove('maplibregl-compact-show')
-      credits?.removeAttribute('open')
-      setReady(true)
-    })
+    const options = { center: me, zoom: 16, interactive: true }
+    const map = createFlatMap(containerRef.current!, options, () => setReady(true))
     mapRef.current = map
     return () => {
       mapRef.current = null
@@ -86,47 +61,20 @@ export function PlacesMap({ me, found, buildings, at, want, untilLabel, onOpen }
     }
   }, [me])
 
+  useEffect(() => {
+    if (ready && mapRef.current) showPhoto(mapRef.current, satellite)
+  }, [ready, satellite])
+
   // The shade, painted once per moment for everything in walking distance.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
-    const sun = getSunPosition(at, me[1], me[0])
-    const margin = metersToDegrees(MAX_SHADOW_LENGTH_M, MAX_SHADOW_LENGTH_M, me[1])
-    const reach = metersToDegrees(500, 500, me[1])
-    const view: [number, number, number, number] = [me[0] - reach.dLon, me[1] - reach.dLat, me[0] + reach.dLon, me[1] + reach.dLat]
-    const visible = buildings.filter(
-      ({ bbox }) =>
-        bbox[2] >= view[0] - margin.dLon &&
-        bbox[0] <= view[2] + margin.dLon &&
-        bbox[3] >= view[1] - margin.dLat &&
-        bbox[1] <= view[3] + margin.dLat,
-    )
-    const extent = shadowExtent(view, visible.map(({ bbox }) => bbox), margin)
-    if (!extent || sun.altitudeRad <= 0) return
-    const canvas = document.createElement('canvas')
-    canvas.width = SHADOW_CANVAS_PX
-    canvas.height = SHADOW_CANVAS_PX
-    const painter = canvas.getContext('2d')
-    if (!painter) return
-    const rings = visible.flatMap((building) => {
-      const offset = shadowOffset(building.height, sun, me[1])
-      return offset ? shadowRibbons(building.ring, offset) : []
-    })
-    painter.fillStyle = SHADE_FILL
-    paintShadows(painter, canvas.width, canvas.height, extent, rings, visible.map(({ ring }) => ring))
-    const corners = extentCorners(extent) as unknown as Parameters<CanvasSource['setCoordinates']>[0]
-    map.addSource(SHADE, { type: 'canvas', canvas, animate: false, coordinates: corners })
-    map.addLayer(
-      { id: SHADE, type: 'raster', source: SHADE, paint: { 'raster-opacity': SHADE_OPACITY.map, 'raster-fade-duration': 0 } },
-      map.getLayer(BUILDING_3D_LAYER) ? BUILDING_3D_LAYER : undefined,
-    )
+    const clear = drawShade(map, { at, centre: me, buildings, satellite, reachM: REACH_M })
     return () => {
       // Already gone when the whole map was removed first.
-      if (mapRef.current !== map) return
-      map.removeLayer(SHADE)
-      map.removeSource(SHADE)
+      if (mapRef.current === map) clear()
     }
-  }, [ready, at, me, buildings])
+  }, [ready, at, me, buildings, satellite])
 
   // The places. Pins that would cover a closer place's pin shrink to a dot.
   useEffect(() => {

@@ -18,8 +18,8 @@ The app has three tabs. It opens on **Nearby**.
   is judged at the time you would arrive; you can also pick any daylight hour
   today or tomorrow. A place is only listed if it lasts 15 minutes or more.
 - The map shows the same places with the shade of that moment. Tapping one
-  shows its sun and shade until sunset, and opens walking directions in Google
-  Maps.
+  shows its sun and shade until sunset and where it is, opens walking
+  directions in Google Maps, and lets you save it.
 - Places come from the map tiles the app loads anyway
   (`src/lib/nearbyBuildings.ts`), so there is no extra service. Many squares
   are on the map only as the name of the streets around them; the middle of
@@ -34,6 +34,9 @@ The app has three tabs. It opens on **Nearby**.
   14:35", and which side the building or the sun is on. It says so when the
   forecast is cloudy, when the phone's position is rough, and when you are a
   few steps from a shadow's edge.
+- **Stay in the sun longer**: when the sun is about to leave you before sunset,
+  it names the closest place in walking distance that keeps it at least 30
+  minutes longer (or, failing that, the longest with 15 or more).
 - Between tall buildings a phone often reports a position inside one; the
   answer is then for the nearest open ground. You can also mark your spot on
   the map, seen from above.
@@ -44,7 +47,18 @@ The app has three tabs. It opens on **Nearby**.
   (`src/lib/nearbyBuildings.ts`), without drawing the map. If a tile is
   missing it gives no answer, because a gap would look like sun.
 
-### Map
+### Saved
+
+- The places you saved, each with what the sun does there now (after dark: the
+  coming midday). The list stays on the device (`sunspot:favourites` in
+  `localStorage`).
+- **Work without internet** (on by default) keeps the map, buildings and a
+  7-day forecast around each saved place on the device.
+- **Satellite picture** shows an aerial photo instead of the drawn map, on every
+  map in the app.
+- **3D map and day planner** opens the planner described next.
+
+### 3D map and day planner
 
 - 3D map with extruded buildings. It opens on your location, or on Athens if
   location access is unavailable. Search for any place, or use the locate button.

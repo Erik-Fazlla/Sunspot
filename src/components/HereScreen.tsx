@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSky } from '../hooks/useSky'
 import { useNow } from '../hooks/useNow'
 import type { SpotState } from '../hooks/useSpot'
+import { useStayLonger } from '../hooks/useStayLonger'
 import { answerHere, minutesInTz, SIDE_NAME, type HereAnswer } from '../lib/here'
+import type { Surroundings } from '../lib/nearbyBuildings'
+import type { PlaceView } from '../lib/places'
 import { setBarsOver } from '../lib/systemBars'
 import { countRight, readStreetChecks, streetChecksText, writeStreetChecks, type Seen, type StreetCheck } from '../lib/streetChecks'
 import { formatMinutes } from '../lib/time'
@@ -10,11 +13,15 @@ import { FindingSpot } from './FindingSpot'
 
 interface Props {
   state: SpotState
+  /** What is in walking distance; null until loaded, or when loading failed. */
+  around: Surroundings | null
   /** False while another tab is in front. */
   active: boolean
   onLocate: () => void
   /** Let the user mark where they stand on the map. */
   onMark: () => void
+  /** Open one place in full. */
+  onOpen: (view: PlaceView) => void
 }
 
 /** Rougher than this and the position may be across the street. */
@@ -36,7 +43,7 @@ function detail(answer: HereAnswer): string {
 }
 
 /** One question: am I in the sun here, and until when? */
-export function HereScreen({ state, active, onLocate, onMark }: Props) {
+export function HereScreen({ state, around, active, onLocate, onMark, onOpen }: Props) {
   const now = useNow()
   // The user is standing here, so the phone's own clock is the right one.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -47,6 +54,8 @@ export function HereScreen({ state, active, onLocate, onMark }: Props) {
     () => (spot ? answerHere(spot.point, spot.buildings, new Date(minute * 60000), timeZone) : null),
     [spot, minute, timeZone],
   )
+
+  const longer = useStayLonger(spot, answer, around, now, timeZone, active)
 
   const [lon, lat] = spot?.point ?? [0, 0]
   const minutes = minutesInTz(now, timeZone)
@@ -133,6 +142,26 @@ export function HereScreen({ state, active, onLocate, onMark }: Props) {
                 ? `${spot.accuracyM === null ? 'That spot is' : 'Your phone placed you'} inside a building, so this is for the street beside it.`
                 : `Your phone only knows your location to about ${Math.round(spot.accuracyM!)} m.`}
             </p>
+          )}
+          {longer && around && (
+            <button
+              type="button"
+              className="stay-longer"
+              onClick={() =>
+                onOpen({
+                  found: longer,
+                  buildings: around.buildings,
+                  heading: 'From when you get there until sunset',
+                })
+              }
+            >
+              <span>Stay in the sun longer</span>
+              <strong>
+                {longer.place.name}, until{' '}
+                {longer.answer.until === null ? 'sunset' : formatMinutes(longer.answer.until)}{' '}
+                <span aria-hidden="true">→</span>
+              </strong>
+            </button>
           )}
           <button type="button" className="here__link" onClick={onMark}>
             Wrong spot? Mark it on the map
