@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useForecast } from '../hooks/useForecast'
 import { useNow } from '../hooks/useNow'
 import { useSky } from '../hooks/useSky'
 import type { SpotState } from '../hooks/useSpot'
 import { useStoredChoice } from '../hooks/useStoredBoolean'
+import { cloudNote, sunShare } from '../lib/daySun'
 import type { Surroundings } from '../lib/nearbyBuildings'
 import {
   firstChoice,
@@ -13,7 +15,7 @@ import {
   type PlaceView,
 } from '../lib/places'
 import { setBarsOver } from '../lib/systemBars'
-import { formatMinutes } from '../lib/time'
+import { formatMinutes, todayInTz } from '../lib/time'
 import { FindingSpot } from './FindingSpot'
 import type { Basemap } from './MapView'
 import { PlacesMap } from './PlacesMap'
@@ -85,7 +87,15 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
 
   const cloud = useSky(me?.[1] ?? 0, me?.[0] ?? 0, at, timeZone, me !== null && choice !== null)
 
-  /** "now", "at 15:00" or "tomorrow at 12:00". */
+  // One forecast for everything in walking distance.
+  const forecast = useForecast(me?.[1] ?? 0, me?.[0] ?? 0, todayInTz(timeZone, at), me !== null && choice !== null)
+  const cloudsAt = ({ answer, arrival }: PlaceAnswer) => {
+    if (!me || forecast.status !== 'ready') return null
+    const share = sunShare(answer, arrival, forecast.forecast.hours, me, timeZone)
+    return share === null ? null : cloudNote(share)
+  }
+
+  /** "now", "at 15:00 or "tomorrow at 12:00". */
   const when = onTheWay ? 'now' : (choice?.label.replace('Tomorrow ', 'tomorrow at ').replace(/^(\d)/, 'at $1') ?? '')
   const openPlace = (found: PlaceAnswer) => {
     if (!around) return
@@ -93,6 +103,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
       found,
       buildings: around.buildings,
       heading: `From ${onTheWay ? 'when you get there' : when.replace(/^at /, '')} until sunset`,
+      forecastAt: me ?? undefined,
     })
   }
 
@@ -189,15 +200,8 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
         )}
         {!failed && list && list.found.length > 0 && (
           <>
-            {cloud && want === 'sun' && (
-              <p>
-                {cloud === 'some'
-                  ? 'Some cloud is forecast, so the sun may come and go.'
-                  : cloud === 'cloudy'
-                    ? 'But the forecast is cloudy, so don’t count on real sunshine.'
-                    : 'But rain is likely.'}
-              </p>
-            )}
+            {/* Clouds are on each row. */}
+            {cloud === 'rain' && want === 'sun' && <p>But rain is likely.</p>}
             <ul>
               {list.found.map((found) => (
                 <li key={found.place.id}>
@@ -207,6 +211,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
                       <span>
                         {KIND[found.place.kind]}, {found.walk} min walk
                       </span>
+                      {cloudsAt(found) && <span>{cloudsAt(found)}</span>}
                     </span>
                     <span className="nearby__until">
                       <span>until</span>

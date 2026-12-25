@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useSky, type Cloud } from '../hooks/useSky'
+import { useSunShare } from '../hooks/useSunShare'
 import { analyzePoint } from '../lib/analysis'
+import { cloudWords } from '../lib/daySun'
 import { minutesInTz, SIDE_NAME } from '../lib/here'
 import type { PlaceKind, PlaceView } from '../lib/places'
 import { formatMinutes, parseTimeInput, todayInTz } from '../lib/time'
@@ -30,13 +32,15 @@ const SKY: Record<Cloud, string> = {
 
 /** One place: what the sun does there from arriving until sunset. */
 export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
-  const { found, buildings, heading } = view
+  const { found, buildings, heading, forecastAt } = view
   const { place, point, walk, arrival, answer } = found
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
   // Tells a screen reader that a page opened, and what it says.
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
-  const cloud = useSky(point[1], point[0], arrival, timeZone, true)
+  const [skyLon, skyLat] = forecastAt ?? point
+  const cloud = useSky(skyLat, skyLon, arrival, timeZone, true)
+  const share = useSunShare(forecastAt ?? point, answer, arrival, timeZone)
   const start = minutesInTz(arrival, timeZone)
   const sunset = answer.sunset === null ? 1439 : (parseTimeInput(answer.sunset) ?? 1439)
 
@@ -83,12 +87,13 @@ export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
             <span>{formatMinutes(sunset)}</span>
           </div>
         </div>
+        {share !== null && <p className="place-page__clouds">{cloudWords(share)}</p>}
         <p>
           {walk !== null && `About ${walk} min walk.`}
           {answer.until !== null &&
             answer.state === 'sun' &&
             ` A building to the ${SIDE_NAME[answer.sunSide ?? 'S']} takes the sun at ${formatMinutes(answer.until)}.`}
-          {cloud && ` ${SKY[cloud]}`}
+          {cloud && (share === null || cloud === 'rain') && ` ${SKY[cloud]}`}
         </p>
         <p className="place-page__small">
           {WHERE[place.kind]}

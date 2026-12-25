@@ -185,6 +185,8 @@ export interface PlaceView {
   buildings: Building[]
   /** Above the bar that runs until sunset, e.g. "From now until sunset". */
   heading: string
+  /** Where the list took its forecast for, so that the page says the same. */
+  forecastAt?: Position
 }
 
 /** The sun or shade must last at least this long after arriving to be worth the walk. */

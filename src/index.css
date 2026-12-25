@@ -344,6 +344,10 @@ p {
   text-wrap: balance;
 }
 
+.place-page__clouds {
+  font-weight: 600;
+}
+
 /* Keeps its place while the forecast loads. */
 .here__clouds {
   min-height: 1.4em;
@@ -641,6 +645,7 @@ p {
 .nearby__time {
   appearance: none;
   height: 52px;
+  min-width: 0;
   max-width: 190px;
   padding: 0 40px 0 18px;
   border: 0;
@@ -918,10 +923,20 @@ button.saved-screen__add {
   text-align: left;
 }
 
-.saved-row strong {
+.saved-row__name {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.saved-row strong {
+  font-size: 17px;
   font-weight: 600;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 

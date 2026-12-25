@@ -3,10 +3,11 @@
 import type { Position } from 'geojson'
 import { analyzePoint, type SampleState } from './analysis'
 import { STEP_MINUTES } from './constants'
-import { minutesInTz } from './here'
+import { minutesInTz, type HereAnswer } from './here'
 import type { Building } from './shadow'
 import { getSunTimes } from './sun'
 import { hourSunFactor } from './sunFactor'
+import { parseTimeInput } from './time'
 import type { HourWeather } from './weatherLabel'
 
 /** Minutes after midnight. */
@@ -73,7 +74,7 @@ export const stretchAt = ({ stretches }: DaySun, minutes: number): SunStretch =>
  * forecast of each hour, counted by its minutes out of the shade. Null when the
  * spot gets no sun, or the forecast misses an hour of it.
  */
-export function sunThroughClouds(day: DaySun, hours: HourWeather[], [lon, lat]: Position, timeZone: string) {
+export function sunThroughClouds(day: Pick<DaySun, 'stretches' | 'sunMinutes'>, hours: HourWeather[], [lon, lat]: Position, timeZone: string) {
   let through = 0
   for (const { from, until, state } of day.stretches) {
     if (state !== 'sun') continue
@@ -88,15 +89,33 @@ export function sunThroughClouds(day: DaySun, hours: HourWeather[], [lon, lat]: 
   return day.sunMinutes > 0 ? through / day.sunMinutes : null
 }
 
+/** The same for one place, from `at` until its sun ends. Null in the shade or at night. */
+export function sunShare(answer: HereAnswer, at: Date, hours: HourWeather[], point: Position, timeZone: string) {
+  if (answer.state !== 'sun') return null
+  const from = minutesInTz(at, timeZone)
+  const until = answer.until ?? (answer.sunset === null ? 1440 : (parseTimeInput(answer.sunset) ?? 1440))
+  const stretches: SunStretch[] = [{ from, until, state: 'sun' }]
+  return sunThroughClouds({ stretches, sunMinutes: until - from }, hours, point, timeZone)
+}
+
+const toPercent = (share: number) => Math.round(share * 20) * 5
+
+/** For a row in a list. */
+export function cloudNote(share: number): string {
+  const percent = toPercent(share)
+  if (percent >= 90) return 'Clear sky'
+  return percent <= 5 ? 'Thick cloud' : `Clouds let ${percent}% through`
+}
+
 /** Rounded to 5%: the forecast is not more exact than that. About the whole day, or one `time` ("10:00"). Fits one line. */
 export function cloudWords(share: number, time?: string): string {
-  const percent = Math.round(share * 20) * 5
+  const percent = toPercent(share)
   if (percent >= 90) return time ? `At ${time} the sky is clear` : 'Clear sky, so expect nearly all of it'
   if (percent <= 5) return time ? `At ${time} thick cloud hides it` : 'Thick cloud, so expect almost none of it'
   return time ? `At ${time} clouds let about ${percent}% through` : `Clouds let about ${percent}% of it through`
 }
 
-/** "3 h 20 min, "45 min" or "2 h". */
+/** "3 h 20 min", "45 min" or "2 h". */
 export function hoursWords(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

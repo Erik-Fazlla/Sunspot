@@ -1,7 +1,7 @@
 import type { Position } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import { cloudWords, daySun, hoursWords, stretchAt, sunThroughClouds } from './daySun'
-import { answerHere } from './here'
+import { cloudNote, cloudWords, daySun, hoursWords, stretchAt, sunShare, sunThroughClouds } from './daySun'
+import { answerHere, type HereAnswer } from './here'
 import { metersToDegrees, type Building } from './shadow'
 import { zonedToUtc } from './time'
 
@@ -80,6 +80,16 @@ describe('sunThroughClouds', () => {
     expect(sunThroughClouds(day, hours((hour) => (hour === 9 ? null : 0)), POINT, TZ)).toBeNull()
     expect(sunThroughClouds(day, [], POINT, TZ)).toBeNull()
     expect(sunThroughClouds({ ...day, stretches: [], sunMinutes: 0 }, hours(() => 0), POINT, TZ)).toBeNull()
+  })
+
+  it('for one place runs from arriving until its sun ends, or sunset', () => {
+    const at = zonedToUtc(DAY, 930, TZ)
+    const cover = hours((hour) => (hour === 15 ? 0 : 100))
+    const sun = { state: 'sun', until: 990, sunset: '17:00' } as unknown as HereAnswer
+    expect(sunShare(sun, at, cover, POINT, TZ)).toBeCloseTo(30 / 60)
+    expect(sunShare({ ...sun, until: null }, at, cover, POINT, TZ)).toBeCloseTo(30 / 90)
+    expect(sunShare({ ...sun, state: 'shade' }, at, cover, POINT, TZ)).toBeNull()
+    expect([1, 0.38, 0.01].map(cloudNote)).toEqual(['Clear sky', 'Clouds let 40% through', 'Thick cloud'])
   })
 
   it('is put in words, to the nearest 5%', () => {

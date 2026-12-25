@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import type { Position } from 'geojson'
 import { useSavedAnswers } from '../hooks/useSavedAnswers'
+import { useSunShare } from '../hooks/useSunShare'
 import type { SunAlerts } from '../hooks/useSunAlerts'
+import { cloudNote } from '../lib/daySun'
 import type { Favourite, KeepState } from '../lib/favourites'
 import type { PlaceView } from '../lib/places'
 import { rowWords, savedView, type SavedRow } from '../lib/savedAnswers'
@@ -68,8 +70,9 @@ export function SavedScreen({
               return (
                 <li key={favourite.id}>
                   <PlaceRow
-                    name={favourite.name}
+                    favourite={favourite}
                     row={row}
+                    timeZone={timeZone}
                     onTap={() => {
                       if (row?.status === 'ready') onOpen(savedView(favourite, me, row))
                       else if (row) retry(favourite)
@@ -181,12 +184,27 @@ function alertNote({ state }: SunAlerts, places: number, timeZone: string): stri
   }
 }
 
-function PlaceRow({ name, row, onTap }: { name: string; row: SavedRow | null; onTap: () => void }) {
+interface PlaceRowProps {
+  favourite: Favourite
+  row: SavedRow | null
+  timeZone: string
+  onTap: () => void
+}
+
+/** Any moment will do while there is no answer: nothing is asked for it. */
+const NO_MOMENT = new Date(0)
+
+function PlaceRow({ favourite, row, timeZone, onTap }: PlaceRowProps) {
+  const ready = row?.status === 'ready' ? row : null
+  const share = useSunShare(favourite.seat, ready?.answer ?? null, ready?.moment.at ?? NO_MOMENT, timeZone)
   const { text, tone } = rowWords(row)
   const isNight = row?.status === 'ready' && !opensPage(row)
   return (
     <button type="button" className="saved-row" disabled={isNight} aria-busy={!row} onClick={onTap}>
-      <strong>{name}</strong>
+      <span className="saved-row__name">
+        <strong>{favourite.name}</strong>
+        {share !== null && <span>{cloudNote(share)}</span>}
+      </span>
       <span className={`saved-row__until saved-row__until--${tone}`}>
         {row ? (
           text

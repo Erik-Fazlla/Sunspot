@@ -17,6 +17,8 @@ The app has three tabs. It opens on **Nearby**.
   (or in the shade), closest first, each with the time it lasts until. "Now"
   is judged at the time you would arrive; you can also pick any daylight hour
   today or tomorrow. A place is only listed if it lasts 15 minutes or more.
+- Each place in the sun says how much of it the forecast clouds let through, from
+  arriving until the sun leaves. Saved and a place's own page say the same.
 - The list lies over the map. Slide it down to see the whole map, or up for a
   longer list (`src/components/Sheet.tsx`).
 - The map shows the same places with the shade of that moment. Tapping one
