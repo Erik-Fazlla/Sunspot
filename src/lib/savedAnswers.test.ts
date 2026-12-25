@@ -82,7 +82,7 @@ describe('savedView', () => {
   it('says which moment the bar starts from', () => {
     expect(savedView(cafe, null, ready({}, moment(14))).heading).toBe('From now until sunset')
     const midday = savedView(cafe, null, ready({}, moment(20)))
-    expect(midday.heading).toBe('From then until sunset')
+    expect(midday.heading).toBe('From tomorrow at 12:00 until sunset')
     expect(midday.found.arrival).toEqual(clock(36))
   })
 })

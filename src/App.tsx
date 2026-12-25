@@ -30,12 +30,15 @@ import {
   STEP_MINUTES,
 } from './lib/constants'
 import { analyzePoint } from './lib/analysis'
+import { storeKey } from './lib/offlineArea'
 import { clampImageryOpacity, IMAGERY_DEFAULT_OPACITY } from './lib/imagery'
 import { currentPosition, LOCATION_MESSAGES, LocationError } from './lib/location'
 import {
   forgetPlaceOffline,
+  mapFilesFor,
   readSavedPlaces,
   SAVED_FORECAST_DAYS,
+  savedPlaceId,
   savePlaceOffline,
   withSavedPlace,
   writeSavedPlaces,
@@ -115,7 +118,10 @@ export default function App() {
   // The middle of the map, which the user may have dragged away from `place`.
   const [viewCentre, setViewCentre] = useState<LngLat | null>(null)
   const online = useOnline()
-  const favourites = useFavourites(saved)
+  // An area being saved already counts, so that nothing removes files it relies on.
+  const [pendingArea, setPendingArea] = useState<SavedPlace | null>(null)
+  const plannerAreas = useMemo(() => (pendingArea ? [...saved, pendingArea] : saved), [saved, pendingArea])
+  const favourites = useFavourites(plannerAreas)
   const [buildings, setBuildings] = useState<Building[]>([])
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
   const [showSunHours, setShowSunHours] = useStoredBoolean('sunspot:sun-hours', false)
@@ -159,7 +165,9 @@ export default function App() {
     if (!layered.current) window.history.pushState({ over: true }, '')
     layered.current = true
   }
+  const opener = useRef<HTMLElement | null>(null)
   const uncover = useCallback(() => {
+    setPlaying(false)
     if (marking) setPoint(null)
     setMarking(null)
     setOver(null)
@@ -173,6 +181,34 @@ export default function App() {
     window.addEventListener('popstate', onBack)
     return () => window.removeEventListener('popstate', onBack)
   }, [uncover])
+  // Back on the list, screen readers and keyboards go on from the row that was opened.
+  useEffect(() => {
+    if (view) return
+    opener.current?.focus({ preventScroll: true })
+    opener.current = null
+  }, [view])
+
+  // Coming back to the app after a while usually means standing somewhere else.
+  // Someone reading a place's page is not interrupted: it waits until that closes.
+  const leftAt = useRef<number | null>(null)
+  const stale = useRef(false)
+  const showsMe = tab !== 'saved' && over === null && view === null
+  useEffect(() => {
+    const refresh = () => {
+      if (!stale.current || !showsMe || me === null) return
+      stale.current = false
+      void locateSpot()
+    }
+    const onChange = () => {
+      if (document.hidden) leftAt.current = Date.now()
+      else if (leftAt.current !== null && Date.now() - leftAt.current > 60_000) stale.current = true
+      if (!document.hidden) refresh()
+    }
+    refresh()
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  }, [showsMe, me, locateSpot])
+
   /** Close whatever lies over the tab, from a button in the app. */
   const goBack = () => {
     uncover()
@@ -183,6 +219,7 @@ export default function App() {
     setOver(next)
   }
   const openView = (next: PlaceView) => {
+    opener.current = document.activeElement as HTMLElement | null
     pushLayer()
     setView(next)
   }
@@ -245,9 +282,12 @@ export default function App() {
     const dates = Array.from({ length: SAVED_FORECAST_DAYS }, (_, day) => addDays(today, day))
     setSaveError(null)
     setSaving({ done: 0, total: 1 })
-    savePlaceOffline({ lat: saveCentre.lat, lon: saveCentre.lon, label, timezone }, dates, (done, total) =>
-      setSaving({ done, total }),
-    )
+    const area = { lat: saveCentre.lat, lon: saveCentre.lon, label, timezone }
+    mapFilesFor(area.lat, area.lon)
+      .then((files) => {
+        setPendingArea({ ...area, id: savedPlaceId(area.lat, area.lon), savedAt: '', bytes: 0, keys: files.map(storeKey) })
+        return savePlaceOffline(area, dates, (done, total) => setSaving({ done, total }))
+      })
       .then((record) => {
         setSaved((list) => {
           const next = withSavedPlace(list, record)
@@ -259,7 +299,10 @@ export default function App() {
         const reason = error instanceof Error ? error.message : 'unknown error'
         setSaveError(`Could not save this place (${reason}). Check the connection and try again.`)
       })
-      .finally(() => setSaving(null))
+      .finally(() => {
+        setSaving(null)
+        setPendingArea(null)
+      })
   }
 
   const removeSaved = (removed: SavedPlace) => {
@@ -361,6 +404,7 @@ export default function App() {
         basemap={basemap}
         onBasemap={setBasemap}
         onOpen={openView}
+        onRemove={(gone) => favourites.toggle({ place: gone, point: gone.seat })}
         onPlanner={openPlanner}
       />
       {view && (

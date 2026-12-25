@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useSky, type Cloud } from '../hooks/useSky'
 import { analyzePoint } from '../lib/analysis'
 import { minutesInTz, SIDE_NAME } from '../lib/here'
@@ -32,6 +32,9 @@ export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
   const { found, buildings, heading } = view
   const { place, point, walk, arrival, answer } = found
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
+  // Tells a screen reader that a page opened, and what it says.
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus({ preventScroll: true }), [])
   const cloud = useSky(point[1], point[0], arrival, timeZone, true)
   const start = minutesInTz(arrival, timeZone)
   const sunset = answer.sunset === null ? 1439 : (parseTimeInput(answer.sunset) ?? 1439)
@@ -56,7 +59,7 @@ export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
           ← Back
         </button>
         <p className="place-page__name">{place.name}</p>
-        <h1>
+        <h1 ref={title} tabIndex={-1}>
           {word} until {answer.until === null ? 'sunset' : formatMinutes(answer.until)}
         </h1>
       </header>
@@ -98,17 +101,19 @@ export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
           basemap={basemap}
           label={`Where ${place.name} is on the map`}
         />
-        <a
-          className="here__main"
-          href={`https://www.google.com/maps/dir/?api=1&destination=${point[1].toFixed(6)},${point[0].toFixed(6)}&travelmode=walking`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Walk there
-        </a>
-        <button type="button" className="here__second" aria-pressed={saved} onClick={onSave}>
-          {saved ? 'Saved ✓' : 'Save'}
-        </button>
+        <div className="place-page__actions">
+          <a
+            className="here__main"
+            href={`https://www.google.com/maps/dir/?api=1&destination=${point[1].toFixed(6)},${point[0].toFixed(6)}&travelmode=walking`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Walk there
+          </a>
+          <button type="button" className="here__second" aria-pressed={saved} onClick={onSave}>
+            {saved ? 'Saved ✓' : 'Save'}
+          </button>
+        </div>
       </div>
     </div>
   )

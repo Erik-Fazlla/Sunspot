@@ -41,7 +41,7 @@ const STORE_ERROR = 'This device would not store your saved places. They will be
 /** The user's saved places, and the files around them for use without internet. Use it once, near the top. */
 export function useFavourites(plannerAreas: SavedPlace[]): {
   favourites: Favourite[]
-  toggle: (found: PlaceAnswer) => void
+  toggle: (found: Pick<PlaceAnswer, 'place' | 'point'>) => void
   isSaved: (place: NearbyPlace) => boolean
   offline: boolean
   setOffline: (on: boolean) => void
@@ -59,7 +59,7 @@ export function useFavourites(plannerAreas: SavedPlace[]): {
 
   // The list as of the last toggle, which may not be on screen yet.
   const latest = useRef(favourites)
-  const toggle = useCallback((found: PlaceAnswer) => {
+  const toggle = useCallback((found: Pick<PlaceAnswer, 'place' | 'point'>) => {
     latest.current = toggleFavourite(latest.current, found)
     setFavourites(latest.current)
     setStoreError(writeFavourites(latest.current) ? null : STORE_ERROR)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSky } from '../hooks/useSky'
 import { useNow } from '../hooks/useNow'
 import type { SpotState } from '../hooks/useSpot'
@@ -103,17 +103,6 @@ export function HereScreen({ state, around, active, onLocate, onMark, onOpen }: 
   useEffect(() => {
     if (active) setBarsOver(tone === 'shade' || tone === 'night' ? 'dark' : 'light')
   }, [active, tone])
-
-  // Coming back after a while usually means standing somewhere else.
-  const leftAt = useRef<number | null>(null)
-  useEffect(() => {
-    const onChange = () => {
-      if (document.hidden) leftAt.current = Date.now()
-      else if (active && spot && leftAt.current !== null && Date.now() - leftAt.current > 60_000) onLocate()
-    }
-    document.addEventListener('visibilitychange', onChange)
-    return () => document.removeEventListener('visibilitychange', onChange)
-  }, [active, spot, onLocate])
 
   return (
     <main className={`here here--${tone}`} hidden={!active}>

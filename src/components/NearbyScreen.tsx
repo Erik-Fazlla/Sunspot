@@ -82,12 +82,14 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
 
   const cloud = useSky(me?.[1] ?? 0, me?.[0] ?? 0, at, timeZone, me !== null && choice !== null)
 
+  /** "now", "at 15:00" or "tomorrow at 12:00". */
+  const when = onTheWay ? 'now' : (choice?.label.replace('Tomorrow ', 'tomorrow at ').replace(/^(\d)/, 'at $1') ?? '')
   const openPlace = (found: PlaceAnswer) => {
     if (!around) return
     onOpen({
       found,
       buildings: around.buildings,
-      heading: `${onTheWay ? 'From when you get there' : 'From then'} until sunset`,
+      heading: `From ${onTheWay ? 'when you get there' : when.replace(/^at /, '')} until sunset`,
     })
   }
 
@@ -109,7 +111,6 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
     )
   }
 
-  const when = onTheWay ? 'now' : (choice?.label.replace('Tomorrow ', 'tomorrow at ').replace(/^(\d)/, 'at $1') ?? '')
   return (
     <main className={`nearby${active ? '' : ' is-away'}`}>
       <div className="nearby__map">

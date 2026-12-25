@@ -19,6 +19,7 @@ export interface SavedScreenProps {
   basemap: 'map' | 'satellite'
   onBasemap: (basemap: 'map' | 'satellite') => void
   onOpen: (view: PlaceView) => void
+  onRemove: (favourite: Favourite) => void
   /** Open the older 3D planner. */
   onPlanner: () => void
 }
@@ -35,6 +36,7 @@ export function SavedScreen({
   basemap,
   onBasemap,
   onOpen,
+  onRemove,
   onPlanner,
 }: SavedScreenProps) {
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -65,6 +67,17 @@ export function SavedScreen({
                       else if (row) retry(favourite)
                     }}
                   />
+                  {/* These rows open no page, which is where a place is otherwise removed. */}
+                  {row && !opensPage(row) && (
+                    <button
+                      type="button"
+                      className="saved-screen__remove"
+                      aria-label={`Remove ${favourite.name}`}
+                      onClick={() => onRemove(favourite)}
+                    >
+                      Remove
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -101,6 +114,9 @@ export function SavedScreen({
   )
 }
 
+/** At night there is no sun or shade to open a page about. */
+const opensPage = (row: SavedRow) => row.status === 'ready' && row.answer.state !== 'night'
+
 const KEEP_NOTE = 'Keeps your saved places on this phone'
 
 function keepNote(keep: KeepState): string {
@@ -110,8 +126,7 @@ function keepNote(keep: KeepState): string {
 
 function PlaceRow({ name, row, onTap }: { name: string; row: SavedRow | null; onTap: () => void }) {
   const { text, tone } = rowWords(row)
-  // At night there is no sun or shade to open a page about.
-  const isNight = row?.status === 'ready' && row.answer.state === 'night'
+  const isNight = row?.status === 'ready' && !opensPage(row)
   return (
     <button type="button" className="saved-row" disabled={isNight} aria-busy={!row} onClick={onTap}>
       <strong>{name}</strong>

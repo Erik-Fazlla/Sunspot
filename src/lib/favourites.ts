@@ -69,7 +69,7 @@ export const isFavourite = (list: Favourite[], place: NearbyPlace): boolean =>
   list.some((favourite) => isSamePlace(favourite, place))
 
 /** The list without the place when it is there, else with it added. Newest first. */
-export function toggleFavourite(list: Favourite[], { place, point }: PlaceAnswer): Favourite[] {
+export function toggleFavourite(list: Favourite[], { place, point }: Pick<PlaceAnswer, 'place' | 'point'>): Favourite[] {
   if (isFavourite(list, place)) return list.filter((favourite) => !isSamePlace(favourite, place))
   const { id, name, kind } = place
   return [{ id, name, kind, point: place.point, seat: point }, ...list]

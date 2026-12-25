@@ -71,8 +71,8 @@ export function savedAnswer(favourite: Favourite, me: Position | null, answer: H
 }
 
 /** The heading over the bar on the opened page. */
-export const savedHeading = ({ isNow }: Pick<SavedMoment, 'isNow'>) =>
-  isNow ? 'From now until sunset' : 'From then until sunset'
+export const savedHeading = ({ isNow, label }: Pick<SavedMoment, 'isNow' | 'label'>) =>
+  `From ${isNow ? 'now' : label.replace(/^At /, '').replace('Tomorrow', 'tomorrow')} until sunset`
 
 /** The page a ready row opens. */
 export function savedView(
