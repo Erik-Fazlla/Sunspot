@@ -5,6 +5,7 @@ import {
   distanceM,
   firstChoice,
   frontOf,
+  isSamePlace,
   isWorthIt,
   placesFrom,
   placesWorthIt,
@@ -177,5 +178,14 @@ describe('timeChoices', () => {
   it('means today, not tomorrow, just after midnight', () => {
     expect(firstChoice(timeChoices(moment(0, 5), me, TZ))?.label).toBe('12:00')
     expect(firstChoice(timeChoices(moment(23, 59), me, TZ))?.label).toBe('Tomorrow 12:00')
+  })
+})
+
+describe('isSamePlace', () => {
+  it('knows a square again when its middle has shifted, but not another café of the chain', () => {
+    expect(isSamePlace(place('Πλατεία Μαβίλη', 0, 0, 'square'), place('Πλ. Μαβίλη', 90, 0, 'square'))).toBe(true)
+    expect(isSamePlace(place('Γρηγόρης', 0, 0), place('Γρηγόρης', 90, 0))).toBe(false)
+    expect(isSamePlace(place('Γρηγόρης', 0, 0), place('Γρηγόρης', 9, 0))).toBe(true)
+    expect(isSamePlace(place('Άλσος', 0, 0, 'park'), place('Άλσος', 0, 0))).toBe(false)
   })
 })

@@ -57,6 +57,18 @@ const nameKey = (name: string) =>
     .trim()
 
 /**
+ * Is this the same place on the ground? Ids are not enough: the middle of a
+ * square moves a little with the map tiles it was worked out from.
+ */
+export function isSamePlace(a: Pick<NearbyPlace, 'name' | 'kind' | 'point'>, b: Pick<NearbyPlace, 'name' | 'kind' | 'point'>): boolean {
+  return (
+    a.kind === b.kind &&
+    nameKey(a.name) === nameKey(b.name) &&
+    distanceM(a.point, b.point) < (a.kind === 'cafe' ? SAME_CAFE_M : SAME_AREA_M)
+  )
+}
+
+/**
  * The named cafés, parks and squares among the features. Many squares are not
  * on the map as a place at all, only as the name of the streets around them;
  * the middle of those streets is then the middle of the square.
@@ -149,11 +161,20 @@ export interface PlaceAnswer {
   place: NearbyPlace
   /** Where the answer is for. */
   point: Position
-  walk: number
+  /** Minutes on foot; null when the user's position is unknown or too far away to walk from. */
+  walk: number | null
   /** What the sun does there when the user arrives. */
   answer: HereAnswer
   /** The moment that is. */
   arrival: Date
+}
+
+/** One place opened in full. */
+export interface PlaceView {
+  found: PlaceAnswer
+  buildings: Building[]
+  /** Above the bar that runs until sunset, e.g. "From now until sunset". */
+  heading: string
 }
 
 /** The sun or shade must last at least this long after arriving to be worth the walk. */
