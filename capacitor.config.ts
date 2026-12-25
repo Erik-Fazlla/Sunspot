@@ -6,6 +6,10 @@ const config: CapacitorConfig = {
   appId: 'io.github.erikfazlla.sunspot',
   appName: 'Sunspot',
   webDir: 'dist',
+  plugins: {
+    // A white sun in the status bar: res/drawable/ic_stat_sun.xml.
+    LocalNotifications: { smallIcon: 'ic_stat_sun', iconColor: '#FFC21A' },
+  },
 }
 
 export default config

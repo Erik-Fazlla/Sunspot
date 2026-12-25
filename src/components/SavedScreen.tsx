@@ -1,10 +1,13 @@
 import { useEffect, useMemo } from 'react'
 import type { Position } from 'geojson'
 import { useSavedAnswers } from '../hooks/useSavedAnswers'
+import type { SunAlerts } from '../hooks/useSunAlerts'
 import type { Favourite, KeepState } from '../lib/favourites'
 import type { PlaceView } from '../lib/places'
 import { rowWords, savedView, type SavedRow } from '../lib/savedAnswers'
+import { EVENING_MIN } from '../lib/sunAlerts'
 import { setBarsOver } from '../lib/systemBars'
+import { formatMinutes, parseTimeInput, todayInTz, addDays } from '../lib/time'
 
 export interface SavedScreenProps {
   favourites: Favourite[]
@@ -16,6 +19,7 @@ export interface SavedScreenProps {
   onOffline: (on: boolean) => void
   keep: KeepState
   storeError: string | null
+  alerts: SunAlerts
   basemap: 'map' | 'satellite'
   onBasemap: (basemap: 'map' | 'satellite') => void
   onOpen: (view: PlaceView) => void
@@ -33,6 +37,7 @@ export function SavedScreen({
   onOffline,
   keep,
   storeError,
+  alerts,
   basemap,
   onBasemap,
   onOpen,
@@ -91,6 +96,30 @@ export function SavedScreen({
       )}
 
       <h2>Settings</h2>
+      {alerts.state.status !== 'unavailable' && (
+        <Setting
+          name="Daily sun alert"
+          note={alertNote(alerts, favourites.length, timeZone)}
+          on={alerts.on}
+          onChange={(on) => void alerts.turn(on)}
+        />
+      )}
+      {alerts.on && (
+        <label className="setting setting--time">
+          <span className="setting__text">
+            <strong>Alert time</strong>
+            <span>{alerts.time >= EVENING_MIN ? 'About the next day' : 'About the same day'}</span>
+          </span>
+          <input
+            type="time"
+            value={formatMinutes(alerts.time)}
+            onChange={(event) => {
+              const minutes = parseTimeInput(event.target.value)
+              if (minutes !== null) alerts.setTime(minutes)
+            }}
+          />
+        </label>
+      )}
       <Setting
         name="Work without internet"
         note={offline ? keepNote(keep) : KEEP_NOTE}
@@ -122,6 +151,28 @@ const KEEP_NOTE = 'Keeps your saved places on this phone'
 function keepNote(keep: KeepState): string {
   if (keep.status === 'saving') return `Saving… ${Math.floor((keep.done / Math.max(1, keep.total)) * 100)}%`
   return keep.status === 'error' ? keep.message : KEEP_NOTE
+}
+
+function alertNote({ state }: SunAlerts, places: number, timeZone: string): string {
+  switch (state.status) {
+    case 'blocked':
+      return 'Allow notifications for Sunspot in your phone’s settings first'
+    case 'planning':
+      return 'Working it out…'
+    case 'error':
+      return 'Could not plan the alerts. Open the app again with internet.'
+    case 'ready': {
+      if (places === 0) return 'Save a place first'
+      if (!state.next) return 'No sun at your saved places this week'
+      const day = todayInTz(timeZone, state.next.at)
+      const today = todayInTz(timeZone)
+      if (day === today) return 'Next: today'
+      if (day === addDays(today, 1)) return 'Next: tomorrow'
+      return `Next: ${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone }).format(state.next.at)}`
+    }
+    default:
+      return 'When your saved places get sun'
+  }
 }
 
 function PlaceRow({ name, row, onTap }: { name: string; row: SavedRow | null; onTap: () => void }) {

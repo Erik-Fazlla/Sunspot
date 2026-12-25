@@ -4,20 +4,8 @@ import { answerHere } from '../lib/here'
 import { buildingsAround } from '../lib/nearbyBuildings'
 import { mayStillShow, nowStep, placeKey, savedMoment, type SavedRow } from '../lib/savedAnswers'
 import type { Building } from '../lib/shadow'
+import { breathe, withinLimit } from '../lib/wait'
 import { useNow } from './useNow'
-
-/** A connection that hangs must not hold up the places after it. */
-const LOAD_LIMIT_MS = 20_000
-
-/** Let the screen draw and react between two places. */
-const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-
-function withinLimit<T>(work: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('The map took too long')), LOAD_LIMIT_MS)
-    work.then(resolve, reject).finally(() => clearTimeout(timer))
-  })
-}
 
 /**
  * What the sun does at every saved place, worked out one place at a time while

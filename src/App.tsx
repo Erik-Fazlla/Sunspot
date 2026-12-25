@@ -18,6 +18,7 @@ import { useForecast, useTimezone } from './hooks/useForecast'
 import { useSpot } from './hooks/useSpot'
 import { useSurroundings } from './hooks/useSurroundings'
 import { useOnline } from './hooks/useOnline'
+import { useSunAlerts } from './hooks/useSunAlerts'
 import { useStoredBoolean, useStoredChoice, useStoredNumber } from './hooks/useStoredBoolean'
 import {
   DEFAULT_DATE_OFFSET_DAYS,
@@ -30,6 +31,7 @@ import {
   STEP_MINUTES,
 } from './lib/constants'
 import { analyzePoint } from './lib/analysis'
+import { onAlertTap } from './lib/notifications'
 import { storeKey } from './lib/offlineArea'
 import { clampImageryOpacity, IMAGERY_DEFAULT_OPACITY } from './lib/imagery'
 import { currentPosition, LOCATION_MESSAGES, LocationError } from './lib/location'
@@ -122,6 +124,7 @@ export default function App() {
   const [pendingArea, setPendingArea] = useState<SavedPlace | null>(null)
   const plannerAreas = useMemo(() => (pendingArea ? [...saved, pendingArea] : saved), [saved, pendingArea])
   const favourites = useFavourites(plannerAreas)
+  const alerts = useSunAlerts(favourites.favourites, online)
   const [buildings, setBuildings] = useState<Building[]>([])
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
   const [showSunHours, setShowSunHours] = useStoredBoolean('sunspot:sun-hours', false)
@@ -181,6 +184,15 @@ export default function App() {
     window.addEventListener('popstate', onBack)
     return () => window.removeEventListener('popstate', onBack)
   }, [uncover])
+  // An alert is about the saved places.
+  useEffect(
+    () =>
+      onAlertTap(() => {
+        if (layered.current) window.history.back()
+        setTab('saved')
+      }),
+    [],
+  )
   // Back on the list, screen readers and keyboards go on from the row that was opened.
   useEffect(() => {
     if (view) return
@@ -401,6 +413,7 @@ export default function App() {
         onOffline={favourites.setOffline}
         keep={favourites.keep}
         storeError={favourites.storeError}
+        alerts={alerts}
         basemap={basemap}
         onBasemap={setBasemap}
         onOpen={openView}
