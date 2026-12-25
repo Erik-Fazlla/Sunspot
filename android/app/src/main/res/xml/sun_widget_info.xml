@@ -7,7 +7,7 @@
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="40dp"
+    android:minResizeHeight="68dp"
     android:previewImage="@mipmap/ic_launcher"
     android:previewLayout="@layout/sun_widget_preview"
     android:resizeMode="horizontal|vertical"

@@ -27,7 +27,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
-        android:maxLines="1"
+        android:maxLines="2"
         android:text="@string/widget_sample_sun"
         android:textColor="#1B2233"
         android:textSize="17sp" />
@@ -55,7 +55,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
-        android:maxLines="1"
+        android:maxLines="2"
         android:text="@string/widget_sample_shade"
         android:textColor="#FFFFFF"
         android:textSize="17sp" />

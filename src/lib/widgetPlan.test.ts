@@ -51,14 +51,14 @@ describe('widgetSteps', () => {
   it('turns "tomorrow" into today at midnight, also over the new year', () => {
     const { steps } = widgetSteps(POINT, [], clock('2026-12-31', 15), 7, TZ)
     expect(at(steps, clock('2026-12-31', 15))).toBe('Sun until sunset')
-    expect(at(steps, clock('2026-12-31', 23, 59))).toMatch(/^Sun tomorrow 07:4\d$/)
-    expect(at(steps, clock('2027-01-01', 0))).toMatch(/^Sun from 07:4\d$/)
+    expect(at(steps, clock('2026-12-31', 23, 59))).toMatch(/^Sun tomorrow from 07:4\d$/)
+    expect(at(steps, clock('2027-01-01', 0))).toMatch(/^Sun today from 07:4\d$/)
     expect(at(steps, clock('2027-01-01', 12))).toBe('Sun until sunset')
   })
 
   it('opened before dawn, speaks of today', () => {
     const { steps } = widgetSteps(POINT, [], clock('2026-12-26', 3), 1, TZ)
-    expect(steps[0]).toMatchObject({ state: 'night', text: expect.stringMatching(/^Sun from 07:/) })
+    expect(steps[0]).toMatchObject({ state: 'night', text: expect.stringMatching(/^Sun today from 07:/) })
   })
 
   it('says so when a place gets no sun', () => {
@@ -68,12 +68,12 @@ describe('widgetSteps', () => {
 
   it('knows about the morning after the last day', () => {
     const { steps } = widgetSteps(POINT, [], clock('2026-12-26', 12), 1, TZ)
-    expect(steps.at(-1)!.text).toMatch(/^Sun tomorrow 07:/)
+    expect(steps.at(-1)!.text).toMatch(/^Sun tomorrow from 07:/)
   })
 
   it('holds when the clocks change', () => {
     const { steps } = widgetSteps(POINT, [], clock('2027-03-27', 12), 3, TZ)
-    expect(at(steps, clock('2027-03-28', 1))).toMatch(/^Sun from 07:/)
+    expect(at(steps, clock('2027-03-28', 1))).toMatch(/^Sun today from 07:/)
     expect(at(steps, clock('2027-03-28', 12))).toBe('Sun until sunset')
   })
 })

@@ -81,7 +81,7 @@ export function widgetSteps(
     )
     const sun = sunnyOn(isEvening ? addDays(day, 1) : day)
     if (!sun) return isEvening ? 'No sun tomorrow' : 'No sun today'
-    return isEvening ? `Sun tomorrow ${clock(sun.at)}` : `Sun from ${clock(sun.at)}`
+    return isEvening ? `Sun tomorrow from ${clock(sun.at)}` : `Sun today from ${clock(sun.at)}`
   }
 
   const steps: WidgetStep[] = []

@@ -27,7 +27,8 @@ public class SunWidget extends AppWidgetProvider {
     static final String TAB = "io.github.erikfazlla.sunspot.TAB";
 
     private static final String NEXT = "io.github.erikfazlla.sunspot.WIDGET_NEXT";
-    private static final int BAND_DP = 54;
+    /** Room for the name and two lines: in a narrow widget the time wraps to the second. */
+    private static final int BAND_DP = 68;
 
     @Override
     public void onReceive(Context context, Intent intent) {

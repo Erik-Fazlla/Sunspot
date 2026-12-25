@@ -8,7 +8,7 @@
     <string name="widget_description">Sun or shade at your saved places, and until when</string>
     <string name="widget_empty">Save a place in Sunspot to see its sun here</string>
     <string name="widget_old">Open Sunspot for the coming days</string>
-    <string name="widget_here">Check where I am</string>
+    <string name="widget_here">Sun where I am now?</string>
     <string name="widget_sample_one">Café on the corner</string>
     <string name="widget_sample_sun">Sun until 15:40</string>
     <string name="widget_sample_two">The square</string>
