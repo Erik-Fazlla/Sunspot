@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { Position } from 'geojson'
-import { createFlatMap, drawShade, showPhoto } from '../lib/flatMap'
+import { borrowStillMap, drawShade, returnStillMap, showPhoto } from '../lib/flatMap'
 import type { Building } from '../lib/shadow'
 import type { Basemap } from './MapView'
 
@@ -31,14 +31,13 @@ export function SmallMap({ point, buildings, at, state, basemap, label }: Props)
   const time = at.getTime()
 
   useEffect(() => {
-    const options = { center: [lon, lat], zoom: ZOOM, interactive: false }
-    const map = createFlatMap(containerRef.current!, options, () => setReady(true))
-    mapRef.current = map
+    const still = borrowStillMap(containerRef.current!, [lon, lat], ZOOM, () => setReady(true))
+    mapRef.current = still.map
     return () => {
       mapRef.current = null
       setReady(false)
-      // Browsers allow only a few live maps at once: give this one back.
-      map.remove()
+      // After the clean-up of the effects below, which still draw on it.
+      queueMicrotask(() => returnStillMap(still))
     }
     // The map is made once; moves are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,11 +63,7 @@ export function SmallMap({ point, buildings, at, state, basemap, label }: Props)
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
-    const clear = drawShade(map, { at: new Date(time), centre: [lon, lat], buildings, satellite, reachM: REACH_M })
-    return () => {
-      // Already gone when the whole map was removed first.
-      if (mapRef.current === map) clear()
-    }
+    return drawShade(map, { at: new Date(time), centre: [lon, lat], buildings, satellite, reachM: REACH_M })
   }, [ready, time, lon, lat, buildings, satellite])
 
   return (

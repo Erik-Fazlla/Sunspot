@@ -10,6 +10,7 @@ import { fillTileUrl, TILE_MAX_ZOOM, tilesForArea, type TileId } from './offline
 import { NEARBY_M, placesFrom, type Around, type NearbyPlace, type PlaceFeature, type Street } from './places'
 import { readMapIndex } from './savedPlaces'
 import { buildingsFromFeatures, metersToDegrees, type Building } from './shadow'
+import { pacer } from './wait'
 
 /** Shadows reach this far; the rest is room for a corrected position. */
 const REACH_M = MAX_SHADOW_LENGTH_M + 100
@@ -34,16 +35,56 @@ function* featuresOf({ tile }: { tile: VectorTile }, name: string): Generator<Ve
   for (let i = 0; i < (layer?.length ?? 0); i++) yield layer.feature(i)
 }
 
-const buildingsIn = (tiles: { id: TileId; tile: VectorTile }[]) =>
-  buildingsFromFeatures(
-    tiles.flatMap((entry) =>
-      [...featuresOf(entry, BUILDING_SOURCE_LAYER)].map((feature) => feature.toGeoJSON(entry.id.x, entry.id.y, entry.id.z)),
-    ),
-  )
+/** A box around a spot in the coordinates of one tile: [left, top, right, bottom]. */
+export function boxInTile({ x, y, z }: TileId, extent: number, lat: number, lon: number, radiusM: number) {
+  const { dLon, dLat } = metersToDegrees(radiusM, radiusM, lat)
+  const across = (degrees: number) => (((degrees + 180) / 360) * 2 ** z - x) * extent
+  const down = (degrees: number) => {
+    const sin = Math.sin((degrees * Math.PI) / 180)
+    return ((0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * 2 ** z - y) * extent
+  }
+  return [across(lon - dLon), down(lat + dLat), across(lon + dLon), down(lat - dLat)] as const
+}
 
-/** Every building that could shade a spot. */
-export async function buildingsAround(lat: number, lon: number): Promise<Building[]> {
-  return buildingsIn(await tilesAround(lat, lon, REACH_M))
+/**
+ * The buildings that reach within `radiusM` of a spot. A city tile holds
+ * thousands of others, which are skipped before the costly part.
+ */
+async function buildingsIn(tiles: { id: TileId; tile: VectorTile }[], lat: number, lon: number, radiusM: number) {
+  const pause = pacer()
+  const near: ReturnType<VectorTileFeature['toGeoJSON']>[] = []
+  for (const entry of tiles) {
+    const { id } = entry
+    let box: ReturnType<typeof boxInTile> | null = null
+    for (const feature of featuresOf(entry, BUILDING_SOURCE_LAYER)) {
+      box ??= boxInTile(id, feature.extent, lat, lon, radiusM)
+      const [left, top, right, bottom] = feature.bbox()
+      if (right >= box[0] && bottom >= box[1] && left <= box[2] && top <= box[3]) {
+        near.push(feature.toGeoJSON(id.x, id.y, id.z))
+      }
+      await pause()
+    }
+  }
+  return buildingsFromFeatures(near)
+}
+
+/** The shade is also drawn on a small map, which shows a little more than the spot itself. */
+const DRAWN_M = 250
+/** Places read lately; several screens ask about the same ones. */
+const READ_LIMIT = 12
+const lately = new Map<string, Promise<Building[]>>()
+
+/** Every building that could shade a spot, or the small map around it. */
+export function buildingsAround(lat: number, lon: number): Promise<Building[]> {
+  const key = `${lat.toFixed(6)},${lon.toFixed(6)}`
+  const known = lately.get(key)
+  if (known) return known
+  const work = tilesAround(lat, lon, REACH_M).then((tiles) => buildingsIn(tiles, lat, lon, REACH_M + DRAWN_M))
+  lately.set(key, work)
+  // Not remembered when it failed: the connection may come back.
+  work.catch(() => lately.delete(key))
+  if (lately.size > READ_LIMIT) lately.delete(lately.keys().next().value!)
+  return work
 }
 
 /** Streets a café can face. Footpaths are left out: many run through buildings. */
@@ -77,15 +118,18 @@ export async function surroundings(lat: number, lon: number): Promise<Surroundin
   const tiles = await tilesAround(lat, lon, NEARBY_M + REACH_M)
   const features: PlaceFeature[] = []
   const streets: Street[] = []
+  const pause = pacer()
   for (const entry of tiles) {
     for (const feature of featuresOf(entry, 'poi')) {
       const { class: kind, name } = feature.properties
       if (!name || !KINDS.has(String(kind))) continue
       for (const points of linesOf(feature, entry.id)) features.push({ layer: 'poi', name, class: kind, points })
+      await pause()
     }
     for (const feature of featuresOf(entry, 'transportation_name')) {
       const { class: kind, name } = feature.properties
       for (const points of linesOf(feature, entry.id)) features.push({ layer: 'street', name, class: kind, points })
+      await pause()
     }
     for (const feature of featuresOf(entry, 'transportation')) {
       const { class: kind, subclass, brunnel } = feature.properties
@@ -93,16 +137,10 @@ export async function surroundings(lat: number, lon: number): Promise<Surroundin
       for (const line of linesOf(feature, entry.id)) {
         for (let i = 1; i < line.length; i++) streets.push([line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]])
       }
+      await pause()
     }
   }
   // The tiles reach well past walking distance; every building kept is looked at for every place.
-  const reach = metersToDegrees(NEARBY_M + REACH_M, NEARBY_M + REACH_M, lat)
-  const buildings = buildingsIn(tiles).filter(
-    ({ bbox }) =>
-      bbox[2] >= lon - reach.dLon &&
-      bbox[0] <= lon + reach.dLon &&
-      bbox[3] >= lat - reach.dLat &&
-      bbox[1] <= lat + reach.dLat,
-  )
+  const buildings = await buildingsIn(tiles, lat, lon, NEARBY_M + REACH_M)
   return { places: placesFrom(features), buildings, streets }
 }

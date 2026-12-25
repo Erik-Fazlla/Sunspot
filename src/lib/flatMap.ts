@@ -66,6 +66,50 @@ export function createFlatMap(
   return map
 }
 
+/** A still map lent to one picture at a time. */
+interface StillMap {
+  map: MapLibreMap
+  /** What the map draws in; it moves from picture to picture. */
+  host: HTMLElement
+  loaded: boolean
+  onLoad: (() => void) | null
+}
+
+/** Starting a map takes a phone about a second, so the last one is kept for the next picture. */
+let spare: StillMap | null = null
+
+/** Show a still map in `container`. `onLoad` runs once it can be drawn on. */
+export function borrowStillMap(container: HTMLElement, center: Position, zoom: number, onLoad: () => void): StillMap {
+  const kept = spare
+  spare = null
+  if (kept) {
+    container.append(kept.host)
+    kept.map.resize()
+    kept.map.jumpTo({ center: [center[0], center[1]], zoom })
+    if (kept.loaded) onLoad()
+    else kept.onLoad = onLoad
+    return kept
+  }
+  const host = document.createElement('div')
+  host.className = 'still-map'
+  container.append(host)
+  const map = createFlatMap(host, { center, zoom, interactive: false }, () => {
+    still.loaded = true
+    still.onLoad?.()
+  })
+  const still: StillMap = { map, host, loaded: false, onLoad }
+  return still
+}
+
+/** Hand it back with everything drawn on it already removed. */
+export function returnStillMap(still: StillMap): void {
+  still.onLoad = null
+  still.host.remove()
+  // Browsers allow only a few live maps at once.
+  if (spare) still.map.remove()
+  else spare = still
+}
+
 interface Shade {
   /** The moment whose shade is drawn. */
   at: Date

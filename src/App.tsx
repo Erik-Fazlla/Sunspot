@@ -426,6 +426,7 @@ export default function App() {
         state={spotState}
         around={around}
         active={inFront('here')}
+        basemap={basemap}
         onLocate={locateSpot}
         onMark={startMarking}
         onKeep={startAdding}

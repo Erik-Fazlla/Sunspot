@@ -4,13 +4,17 @@ import { useSky } from '../hooks/useSky'
 import { useNow } from '../hooks/useNow'
 import type { SpotState } from '../hooks/useSpot'
 import { useStayLonger } from '../hooks/useStayLonger'
+import { daySun, hoursWords, stretchAt } from '../lib/daySun'
 import { answerHere, minutesInTz, SIDE_NAME, type HereAnswer } from '../lib/here'
 import type { Surroundings } from '../lib/nearbyBuildings'
 import type { PlaceView } from '../lib/places'
 import { setBarsOver } from '../lib/systemBars'
 import { countRight, readStreetChecks, streetChecksText, writeStreetChecks, type Seen, type StreetCheck } from '../lib/streetChecks'
-import { formatMinutes } from '../lib/time'
+import { addDays, formatMinutes, todayInTz, zonedToUtc } from '../lib/time'
 import { FindingSpot } from './FindingSpot'
+import type { Basemap } from './MapView'
+import { SkyArc } from './SkyArc'
+import { SmallMap } from './SmallMap'
 
 interface Props {
   state: SpotState
@@ -18,6 +22,7 @@ interface Props {
   around: Surroundings | null
   /** False while another tab is in front. */
   active: boolean
+  basemap: Basemap
   onLocate: () => void
   /** Let the user mark where they stand on the map. */
   onMark: () => void
@@ -27,13 +32,19 @@ interface Props {
   onOpen: (view: PlaceView) => void
 }
 
+/** The map is painted again only when the dragged sun rests this long. */
+const REST_MS = 120
+
 /** Rougher than this and the position may be across the street. */
 const ROUGH_M = 20
 
-function headline(answer: HereAnswer): string {
-  if (answer.state === 'night') return 'The sun is down'
+/** Always two lines, so the arc below stays put while the sun is dragged. */
+type Headline = [string, string]
+
+function headline(answer: HereAnswer): Headline {
+  if (answer.state === 'night') return ['The sun', 'is down']
   const name = answer.state === 'sun' ? 'Sun' : 'Shade'
-  return `${name} until ${answer.until === null ? 'sunset' : formatMinutes(answer.until)}`
+  return [`${name} until`, answer.until === null ? 'sunset' : formatMinutes(answer.until)]
 }
 
 function detail(answer: HereAnswer): string {
@@ -46,7 +57,7 @@ function detail(answer: HereAnswer): string {
 }
 
 /** One question: am I in the sun here, and until when? */
-export function HereScreen({ state, around, active, onLocate, onMark, onKeep, onOpen }: Props) {
+export function HereScreen({ state, around, active, basemap, onLocate, onMark, onKeep, onOpen }: Props) {
   const now = useNow()
   // The user is standing here, so the phone's own clock is the right one.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -68,6 +79,43 @@ export function HereScreen({ state, around, active, onLocate, onMark, onKeep, on
     cloudy: 'The forecast says cloudy now, so shadows may be hard to see.',
     rain: 'The forecast says rain is likely now.',
   }[cloud]
+
+  // The day the arc is about: once the sun is down for good, tomorrow.
+  const isTomorrow = answer?.state === 'night' && minutes >= 12 * 60
+  const today = todayInTz(timeZone, now)
+  const date = isTomorrow ? addDays(today, 1) : today
+  const day = useMemo(
+    () => (spot ? daySun(spot.point, spot.buildings, date, timeZone) : null),
+    [spot, date, timeZone],
+  )
+  /** An hour the user dragged the sun to; null is now. */
+  const [pick, setPick] = useState<{ spot: typeof spot; date: string; minutes: number } | null>(null)
+  const picked = active && day && pick?.spot === spot && pick.date === date ? pick.minutes : null
+  const setPicked = (at: number | null) => setPick(at === null ? null : { spot, date, minutes: at })
+  const shown = picked !== null && day ? stretchAt(day, picked) : null
+  const firstSun = day?.stretches.find((stretch) => stretch.state === 'sun')
+  const dayName = isTomorrow ? 'tomorrow' : 'today'
+  const words = (answer: HereAnswer): Headline => {
+    if (shown) return [`In the ${shown.state}`, `at ${formatMinutes(picked!)}`]
+    if (answer.state !== 'night' || !day) return headline(answer)
+    return firstSun ? [`Sun ${dayName}`, `from ${formatMinutes(firstSun.from)}`] : ['No sun', dayName]
+  }
+
+  const step = Math.floor(now.getTime() / 300_000) * 300_000
+  const mapMs = picked === null ? step : zonedToUtc(date, picked, timeZone).getTime()
+  const [restedMs, setRestedMs] = useState(mapMs)
+  useEffect(() => {
+    const timer = setTimeout(() => setRestedMs(mapMs), REST_MS)
+    return () => clearTimeout(timer)
+  }, [mapMs])
+  const mapAt = useMemo(() => new Date(restedMs), [restedMs])
+  // The map starts after the screen has been drawn, so opening this tab is instant.
+  const [mapWanted, setMapWanted] = useState(false)
+  useEffect(() => {
+    if (!active || mapWanted) return
+    const timer = setTimeout(() => setMapWanted(true), 250)
+    return () => clearTimeout(timer)
+  }, [active, mapWanted])
 
   const [checks, setChecks] = useState<StreetCheck[]>(readStreetChecks)
   // The check made at this spot, if any; a new spot asks again.
@@ -102,7 +150,7 @@ export function HereScreen({ state, around, active, onLocate, onMark, onKeep, on
     navigator.clipboard?.writeText(streetChecksText(checks)).then(done, () => setNote('The list could not be copied.'))
   }
 
-  const tone = answer?.state ?? 'plain'
+  const tone = shown?.state ?? answer?.state ?? 'plain'
   useEffect(() => {
     if (active) setBarsOver(tone === 'shade' || tone === 'night' ? 'dark' : 'light')
   }, [active, tone])
@@ -119,58 +167,109 @@ export function HereScreen({ state, around, active, onLocate, onMark, onKeep, on
 
       {spot && answer && (
         <>
-          <p className="here__where">
-            {spot.accuracyM === null ? 'The spot you marked' : 'Where you’re standing'}, {formatMinutes(minutes)}
-          </p>
-          <h1>{headline(answer)}</h1>
-          <p className="here__lead">{detail(answer)}</p>
-          {sky && <p className="here__note">{sky}</p>}
-          {answer.nearEdge && (
-            <p className="here__note">You’re a few steps from a shadow’s edge, so this can be off.</p>
-          )}
-          {(spot.movedOutside || (spot.accuracyM ?? 0) > ROUGH_M) && (
-            <p className="here__note">
-              {spot.movedOutside
-                ? `${spot.accuracyM === null ? 'That spot is' : 'Your phone placed you'} inside a building, so this is for the street beside it.`
-                : `Your phone only knows your location to about ${Math.round(spot.accuracyM!)} m.`}
+          <div className="here__sky">
+            <div className="here__top">
+              <p className="here__where">
+                {picked === null
+                  ? `${spot.accuracyM === null ? 'Your marked spot' : 'Right here'}, ${formatMinutes(minutes)}`
+                  : isTomorrow
+                    ? 'Tomorrow'
+                    : 'Today'}
+              </p>
+              {picked === null ? (
+                <button type="button" className="here__chip" onClick={onLocate}>
+                  Find me again
+                </button>
+              ) : (
+                <button type="button" className="here__chip" onClick={() => setPicked(null)}>
+                  Back to now
+                </button>
+              )}
+            </div>
+            <h1>
+              {words(answer)[0]} <span>{words(answer)[1]}</span>
+            </h1>
+            <p className="here__lead">
+              {shown
+                ? `From ${formatMinutes(shown.from)} to ${shown.until === day!.set ? 'sunset' : formatMinutes(shown.until)}.`
+                : detail(answer)}
             </p>
-          )}
-          {longer && around && (
-            <button
-              type="button"
-              className="stay-longer"
-              onClick={() =>
-                onOpen({
-                  found: longer,
-                  buildings: around.buildings,
-                  heading: 'From when you get there until sunset',
-                })
-              }
-            >
-              <span>Stay in the sun longer</span>
-              <strong>
-                {longer.place.name}, until{' '}
-                {longer.answer.until === null ? 'sunset' : formatMinutes(longer.answer.until)}{' '}
-                <span aria-hidden="true">→</span>
-              </strong>
-            </button>
-          )}
-          <div className="here__links">
-            <button type="button" className="here__link" onClick={onMark}>
-              Wrong spot? Mark it on the map
-            </button>
-            <button type="button" className="here__link" onClick={() => onKeep(spot.point)}>
-              Save this spot
-            </button>
+            {day && (
+              <SkyArc
+                day={day}
+                minutes={picked ?? (answer.state === 'night' ? null : minutes)}
+                onPick={setPicked}
+                spoken={shown ? `${formatMinutes(picked!)}, in the ${shown.state}` : 'Now'}
+              >
+                <strong>{day.sunMinutes === 0 ? 'No sun' : hoursWords(day.sunMinutes)}</strong>
+                <span>
+                  {day.sunMinutes === 0 ? 'here' : 'of sun here'} {dayName}
+                </span>
+              </SkyArc>
+            )}
+            {day && <p className="here__hint">Drag the sun to see another hour</p>}
           </div>
-          <div className="here__gap" />
 
-          {answer.state === 'night' ? (
-            <button type="button" className="here__main" onClick={onLocate}>
-              Check again
-            </button>
-          ) : (
-            <section className="here__card" aria-live="polite">
+          <div className="here__sheet">
+            {(sky || answer.nearEdge || spot.movedOutside || (spot.accuracyM ?? 0) > ROUGH_M) && (
+              <ul className="here__notes">
+                {sky && <li>{sky}</li>}
+                {answer.nearEdge && <li>You’re a few steps from a shadow’s edge, so this can be off.</li>}
+                {spot.movedOutside ? (
+                  <li>
+                    {spot.accuracyM === null ? 'That spot is' : 'Your phone placed you'} inside a building, so this is
+                    for the street beside it.
+                  </li>
+                ) : (
+                  (spot.accuracyM ?? 0) > ROUGH_M && (
+                    <li>Your phone only knows your location to about {Math.round(spot.accuracyM!)} m.</li>
+                  )
+                )}
+              </ul>
+            )}
+            {longer && around && picked === null && (
+              <button
+                type="button"
+                className="stay-longer"
+                onClick={() =>
+                  onOpen({
+                    found: longer,
+                    buildings: around.buildings,
+                    heading: 'From when you get there until sunset',
+                  })
+                }
+              >
+                <span>Stay in the sun longer</span>
+                <strong>
+                  {longer.place.name}, until{' '}
+                  {longer.answer.until === null ? 'sunset' : formatMinutes(longer.answer.until)}{' '}
+                  <span aria-hidden="true">→</span>
+                </strong>
+              </button>
+            )}
+            <div className="here__map">
+              {mapWanted && (
+                <SmallMap
+                  point={spot.point}
+                  buildings={spot.buildings}
+                  at={mapAt}
+                  state={shown?.state ?? answer.state}
+                  basemap={basemap}
+                  label="The streets around you, with the shade"
+                />
+              )}
+            </div>
+            <div className="here__pair">
+              <button type="button" className="here__second" onClick={() => onKeep(spot.point)}>
+                Save this spot
+              </button>
+              <button type="button" className="here__second" onClick={onMark}>
+                Wrong spot?
+              </button>
+            </div>
+
+            {answer.state !== 'night' && picked === null && (
+              <section className="here__check" aria-live="polite">
               {current ? (
                 <>
                   <h2>{current.said === current.saw ? 'The app got this one right.' : 'The app got this one wrong.'}</h2>
@@ -210,8 +309,9 @@ export function HereScreen({ state, around, active, onLocate, onMark, onKeep, on
                 )}
               </div>
               {note && <p className="here__small" role="status">{note}</p>}
-            </section>
-          )}
+              </section>
+            )}
+          </div>
         </>
       )}
     </main>

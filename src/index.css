@@ -256,9 +256,9 @@ p {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: calc(28px + var(--safe-top)) max(20px, calc(50vw - 230px)) 16px;
   overflow-y: auto;
-  background: #fff;
+  overscroll-behavior: contain;
+  background-color: #fff;
   color: var(--ink);
   transition: background-color 0.4s ease;
 }
@@ -267,25 +267,70 @@ p {
   display: none;
 }
 
-.here--sun {
-  background: #ffc21a;
+/* The light falls from the top; the colour underneath can fade from one state to the next. */
+.here--sun,
+.here--plain {
+  background: linear-gradient(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 340px) #ffc21a;
 }
 
 .here--shade {
-  background: #34437f;
+  background: linear-gradient(rgba(138, 158, 232, 0.36), rgba(138, 158, 232, 0) 340px) #34437f;
   color: #fff;
 }
 
 .here--night {
-  background: #1b2233;
+  background: linear-gradient(rgba(74, 92, 156, 0.4), rgba(74, 92, 156, 0) 340px) #1b2233;
   color: #fff;
 }
 
+.here--plain {
+  padding: calc(28px + var(--safe-top)) max(20px, calc(50vw - 230px)) 16px;
+}
+
+.here__sky {
+  padding: calc(14px + var(--safe-top)) max(20px, calc(50vw - 230px)) 0;
+}
+
+.here__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.here__where {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.here__chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.42);
+  font-size: 15px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.here--shade .here__chip,
+.here--night .here__chip {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .here h1 {
-  font-size: clamp(44px, 15.5vw, 64px);
+  font-size: clamp(38px, 12.4vw, 54px);
   line-height: 1;
   font-weight: 700;
+  letter-spacing: -0.02em;
   text-wrap: balance;
+}
+
+.here h1 span {
+  display: block;
 }
 
 .here--plain h1 {
@@ -293,18 +338,216 @@ p {
   font-size: 38px;
 }
 
-.here__where {
-  font-size: 18px;
-  font-weight: 600;
-}
-
 .here__lead {
-  font-size: 19px;
+  margin-top: 8px;
+  font-size: 18px;
   text-wrap: balance;
 }
 
-.here__note {
+.here__hint {
+  margin: 2px 0 18px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.sky-arc {
+  position: relative;
+  max-width: 460px;
+  margin: 14px auto 0;
+}
+
+.sky-arc svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.sky-arc path {
+  fill: none;
+  stroke-width: 11;
+  stroke-linejoin: round;
+}
+
+.sky-arc .sky-arc__ground {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.35;
+}
+
+.sky-arc__sun {
+  stroke: #fff;
+}
+
+.sky-arc__shade {
+  stroke: #34437f;
+}
+
+.here--shade .sky-arc__sun,
+.here--night .sky-arc__sun {
+  stroke: #ffc21a;
+}
+
+.here--shade .sky-arc__shade,
+.here--night .sky-arc__shade {
+  stroke: rgba(255, 255, 255, 0.24);
+}
+
+.sky-arc__body {
+  fill: #ff8f0f;
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.sky-arc__glow {
+  fill: rgba(255, 143, 15, 0.28);
+}
+
+.here--shade .sky-arc__body,
+.here--night .sky-arc__body {
+  fill: #ffc21a;
+}
+
+.here--shade .sky-arc__glow,
+.here--night .sky-arc__glow {
+  fill: rgba(255, 194, 26, 0.25);
+}
+
+.sky-arc__disc.is-down .sky-arc__glow {
+  opacity: 0;
+}
+
+.sky-arc__inside {
+  position: absolute;
+  inset: 42% 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 15px;
+}
+
+.sky-arc__inside strong {
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+/* The slider lies invisibly over the arc; the middle of its thumb runs from sunrise to sunset. */
+.sky-arc input {
+  position: absolute;
+  top: 0;
+  left: calc(22 / 360 * 100% - 28px);
+  width: calc(316 / 360 * 100% + 56px);
+  height: calc(100% - 20px);
+  margin: 0;
+  appearance: none;
+  background: none;
+  opacity: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.sky-arc input::-webkit-slider-thumb {
+  appearance: none;
+  width: 56px;
+  height: 150px;
+}
+
+.sky-arc:has(input:focus-visible) {
+  outline: 3px solid currentColor;
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+
+.sky-arc__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sky-waiting {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 24px auto 36px;
+  overflow: visible;
+}
+
+.sky-waiting path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+
+.sky-waiting circle {
+  fill: #ff8f0f;
+  stroke: #fff;
+  stroke-width: 5;
+}
+
+.sky-waiting.is-busy circle {
+  offset-path: path('M22 134A158 118 0 0 1 338 134');
+  cx: 0;
+  cy: 0;
+  animation: cross-sky 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes cross-sky {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.here__sheet {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px max(20px, calc(50vw - 230px)) 20px;
+  border-radius: 28px 28px 0 0;
+  background: #fff;
+  color: var(--ink);
+}
+
+.here__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 16px;
+  color: #4a5267;
+}
+
+.here__map {
+  flex: 1 0 200px;
+  display: flex;
+  border-radius: 20px;
+  background: #ecebe6;
+}
+
+.here__sheet .here__second {
+  flex: 1;
+  border: 0;
+}
+
+.here__check {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid #e4e6ec;
+}
+
+.here__check h2 {
+  font-size: 20px;
+  line-height: 1.2;
 }
 
 /* ---------- nearby ---------- */
@@ -324,8 +567,8 @@ p {
 }
 
 .nearby__map {
-  flex: 0 0 54%;
-  position: relative;
+  position: absolute;
+  inset: 0;
   /* Its own layer, so pins stay under the buttons above it. */
   isolation: isolate;
   background: #ecebe6;
@@ -338,7 +581,7 @@ p {
 
 /* Above the sheet's rounded corners, which cover the map's lower edge. */
 .places-map .maplibregl-ctrl-bottom-left {
-  bottom: 24px;
+  bottom: calc(var(--covered) + 8px);
 }
 
 .nearby__bar {
@@ -401,38 +644,78 @@ p {
   box-shadow: 0 3px 12px rgba(20, 26, 45, 0.22);
 }
 
-.nearby__list {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  margin-top: -24px;
-  padding: 20px 20px 16px;
-  overflow-y: auto;
+/* As tall as it can get, and pushed down to one of three stops. */
+.sheet {
+  position: absolute;
+  inset: calc(76px + var(--safe-top)) 0 0;
+  display: flex;
+  flex-direction: column;
   border-radius: 24px 24px 0 0;
   background: #fff;
+  box-shadow: 0 -4px 20px rgba(20, 26, 45, 0.16);
+  transition: transform 0.32s var(--ease);
+  will-change: transform;
 }
 
-.nearby__list h1 {
-  margin-bottom: 8px;
+.sheet.is-dragged {
+  transition: none;
+}
+
+.sheet__head {
+  flex: none;
+  padding: 0 20px 14px;
+  touch-action: none;
+}
+
+.sheet__handle {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.sheet__handle::before {
+  content: '';
+  position: absolute;
+  inset: 11px auto auto 50%;
+  width: 44px;
+  height: 5px;
+  margin-left: -22px;
+  border-radius: 3px;
+  background: #a3a9b8;
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet h1 {
   font-size: 24px;
   line-height: 1.15;
   font-weight: 700;
   text-wrap: balance;
 }
 
-.nearby__list p {
+.sheet p {
   margin-bottom: 10px;
   font-size: 16px;
   color: var(--ink-soft);
 }
 
-.nearby__list ul {
+.sheet ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.nearby__list li button {
+.sheet li button {
   width: 100%;
   min-height: 72px;
   display: flex;
@@ -477,7 +760,7 @@ p {
   color: var(--ink);
 }
 
-.nearby__list .here__second {
+.sheet .here__second {
   width: 100%;
   border: 0;
 }
@@ -743,6 +1026,7 @@ button.saved-screen__add {
   background: #ecebe6;
 }
 
+.small-map .still-map,
 .app .small-map__canvas {
   position: absolute;
   inset: 0;
@@ -891,24 +1175,6 @@ button.saved-screen__add {
   cursor: pointer;
 }
 
-/* One under the other where they do not fit side by side. */
-.here__links {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 24px;
-}
-
-.here__link {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  font-size: 16px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 .here__main,
 .here__second,
 .here__saw {
@@ -924,29 +1190,9 @@ button.saved-screen__add {
   color: #fff;
 }
 
-.here--night .here__main {
-  background: #fff;
-  color: var(--ink);
-}
-
 .here__second {
   background: #eef0f5;
   color: var(--ink);
-}
-
-.here__card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  border-radius: 24px;
-  background: #fff;
-  color: var(--ink);
-}
-
-.here__card h2 {
-  font-size: 20px;
-  line-height: 1.2;
 }
 
 .here__pair {

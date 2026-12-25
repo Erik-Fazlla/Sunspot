@@ -26,8 +26,8 @@ const courtyard = [block(-40, 40, -30, -3), block(-30, -3, -40, 40), block(3, 30
 const at = (steps: { at: number; text: string }[], when: Date) => steps.filter((step) => step.at <= when.getTime()).at(-1)?.text
 
 describe('widgetSteps', () => {
-  it('says what the app says at every moment of the day', () => {
-    const { steps } = widgetSteps(POINT, afternoon, clock('2026-12-26', 9), 2, TZ)
+  it('says what the app says at every moment of the day', async () => {
+    const { steps } = await widgetSteps(POINT, afternoon, clock('2026-12-26', 9), 2, TZ)
     for (const minutes of [540, 600, 720, 780, 840, 900, 960]) {
       const now = clock('2026-12-26', 0, minutes)
       const { state, until } = answerHere(POINT, afternoon, now, TZ)
@@ -36,9 +36,9 @@ describe('widgetSteps', () => {
     }
   })
 
-  it('starts now, moves forward and changes at every step', () => {
+  it('starts now, moves forward and changes at every step', async () => {
     const now = clock('2026-12-26', 14, 7)
-    const { steps, end } = widgetSteps(POINT, afternoon, now, 7, TZ)
+    const { steps, end } = await widgetSteps(POINT, afternoon, now, 7, TZ)
     expect(steps[0].at).toBe(now.getTime())
     steps.slice(1).forEach((step, i) => {
       expect(step.at).toBeGreaterThan(steps[i].at)
@@ -48,31 +48,31 @@ describe('widgetSteps', () => {
     expect(end).toBe(clock('2027-01-02', 0).getTime())
   })
 
-  it('turns "tomorrow" into today at midnight, also over the new year', () => {
-    const { steps } = widgetSteps(POINT, [], clock('2026-12-31', 15), 7, TZ)
+  it('turns "tomorrow" into today at midnight, also over the new year', async () => {
+    const { steps } = await widgetSteps(POINT, [], clock('2026-12-31', 15), 7, TZ)
     expect(at(steps, clock('2026-12-31', 15))).toBe('Sun until sunset')
     expect(at(steps, clock('2026-12-31', 23, 59))).toMatch(/^Sun tomorrow from 07:4\d$/)
     expect(at(steps, clock('2027-01-01', 0))).toMatch(/^Sun today from 07:4\d$/)
     expect(at(steps, clock('2027-01-01', 12))).toBe('Sun until sunset')
   })
 
-  it('opened before dawn, speaks of today', () => {
-    const { steps } = widgetSteps(POINT, [], clock('2026-12-26', 3), 1, TZ)
+  it('opened before dawn, speaks of today', async () => {
+    const { steps } = await widgetSteps(POINT, [], clock('2026-12-26', 3), 1, TZ)
     expect(steps[0]).toMatchObject({ state: 'night', text: expect.stringMatching(/^Sun today from 07:/) })
   })
 
-  it('says so when a place gets no sun', () => {
-    const { steps } = widgetSteps(POINT, courtyard, clock('2026-12-26', 3), 2, TZ)
+  it('says so when a place gets no sun', async () => {
+    const { steps } = await widgetSteps(POINT, courtyard, clock('2026-12-26', 3), 2, TZ)
     expect([...new Set(steps.map(({ text }) => text))]).toEqual(['No sun today', 'Shade until sunset', 'No sun tomorrow'])
   })
 
-  it('knows about the morning after the last day', () => {
-    const { steps } = widgetSteps(POINT, [], clock('2026-12-26', 12), 1, TZ)
+  it('knows about the morning after the last day', async () => {
+    const { steps } = await widgetSteps(POINT, [], clock('2026-12-26', 12), 1, TZ)
     expect(steps.at(-1)!.text).toMatch(/^Sun tomorrow from 07:/)
   })
 
-  it('holds when the clocks change', () => {
-    const { steps } = widgetSteps(POINT, [], clock('2027-03-27', 12), 3, TZ)
+  it('holds when the clocks change', async () => {
+    const { steps } = await widgetSteps(POINT, [], clock('2027-03-27', 12), 3, TZ)
     expect(at(steps, clock('2027-03-28', 1))).toMatch(/^Sun today from 07:/)
     expect(at(steps, clock('2027-03-28', 12))).toBe('Sun until sunset')
   })

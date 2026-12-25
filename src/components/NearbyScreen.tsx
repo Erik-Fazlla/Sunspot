@@ -17,6 +17,7 @@ import { formatMinutes } from '../lib/time'
 import { FindingSpot } from './FindingSpot'
 import type { Basemap } from './MapView'
 import { PlacesMap } from './PlacesMap'
+import { Sheet } from './Sheet'
 
 interface Props {
   state: SpotState
@@ -59,6 +60,8 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
   const atMs = onTheWay ? nowStep : Number(choice?.value ?? nowStep)
   const at = useMemo(() => new Date(atMs), [atMs])
 
+  /** How much of the map the list covers, in pixels. */
+  const [covered, setCovered] = useState(0)
   const [cafes, setCafes] = useState(CAFES_AT_A_TIME)
   // Everything the list depends on; a list for another question is not shown.
   const question = useMemo(
@@ -122,6 +125,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
             at={at}
             want={want}
             basemap={basemap}
+            covered={covered}
             untilLabel={untilLabel}
             onOpen={openPlace}
           />
@@ -157,29 +161,34 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
         )}
       </div>
 
-      <section className="nearby__list" aria-busy={!list && !failed}>
-        {failed ? (
+      <Sheet
+        busy={!list && !failed}
+        onCovered={setCovered}
+        header={
+          <h1 role={!list && !failed ? 'status' : undefined}>
+            {failed
+              ? 'No list yet'
+              : !list
+                ? 'Looking around you…'
+                : list.found.length === 0
+                  ? `No ${want} nearby ${when}`
+                  : `In the ${want} ${when}, closest first`}
+          </h1>
+        }
+      >
+        {failed && (
           <div role="alert">
-            <h1>No list yet</h1>
             <p>The map around you could not be loaded. Check the connection and try again.</p>
             <button type="button" className="here__second" onClick={retry}>
               Try again
             </button>
           </div>
-        ) : !list ? (
-          <h1 role="status">Looking around you…</h1>
-        ) : list.found.length === 0 ? (
+        )}
+        {!failed && list?.found.length === 0 && (
+          <p>Nothing within a 13 minute walk has {want} for long enough. Try another time.</p>
+        )}
+        {!failed && list && list.found.length > 0 && (
           <>
-            <h1>
-              No {want} nearby {when}
-            </h1>
-            <p>Nothing within a 13 minute walk has {want} for long enough. Try another time.</p>
-          </>
-        ) : (
-          <>
-            <h1>
-              In the {want} {when}, closest first
-            </h1>
             {cloud && want === 'sun' && (
               <p>
                 {cloud === 'some'
@@ -214,7 +223,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
             )}
           </>
         )}
-      </section>
+      </Sheet>
     </main>
   )
 }

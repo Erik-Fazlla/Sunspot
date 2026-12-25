@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { LngLatBounds, Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { Position } from 'geojson'
 import { createFlatMap, drawShade, showPhoto } from '../lib/flatMap'
@@ -15,6 +15,8 @@ interface Props {
   want: 'sun' | 'shade'
   /** The drawn map, or a satellite photo under the shade. */
   basemap: Basemap
+  /** Pixels at the bottom that lie under the list. */
+  covered: number
   untilLabel: (found: PlaceAnswer) => string
   onOpen: (found: PlaceAnswer) => void
 }
@@ -27,13 +29,15 @@ const IN_VIEW = 8
 const PIN = { width: 104, height: 50 }
 
 /** Where the places on the list are, seen from above with the shade of that moment. */
-export function PlacesMap({ me, found, buildings, at, want, basemap, untilLabel, onOpen }: Props) {
+export function PlacesMap({ me, found, buildings, at, want, basemap, covered, untilLabel, onOpen }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
   const satellite = basemap === 'satellite'
   const latest = useRef({ untilLabel, onOpen })
+  const coveredNow = useRef(covered)
   useEffect(() => {
+    coveredNow.current = covered
     latest.current = { untilLabel, onOpen }
   })
 
@@ -49,6 +53,16 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, untilLabel,
     // The map is made once; moves are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Keep what matters in the part of the map that can be seen. Only a slide of the
+  // list is followed smoothly: any other move of the map would cut that short.
+  const isPlaced = useRef(false)
+  useEffect(() => {
+    const padding = { top: 0, right: 0, bottom: covered, left: 0 }
+    if (isPlaced.current) mapRef.current?.easeTo({ padding, duration: 300 })
+    else mapRef.current?.setPadding(padding)
+    isPlaced.current = covered > 0
+  }, [covered])
 
   // The user.
   useEffect(() => {
@@ -107,6 +121,7 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, untilLabel,
       }
     }
     map.on('zoom', declutter)
+    map.setPadding({ top: 0, right: 0, bottom: coveredNow.current, left: 0 })
     if (found.length > 0) {
       const bounds = new LngLatBounds([me[0], me[1]], [me[0], me[1]])
       for (const { point } of found.slice(0, IN_VIEW)) bounds.extend([point[0], point[1]])
@@ -119,5 +134,5 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, untilLabel,
     }
   }, [found, me, want])
 
-  return <div ref={containerRef} className="places-map" />
+  return <div ref={containerRef} className="places-map" style={{ '--covered': `${covered}px` } as CSSProperties} />
 }

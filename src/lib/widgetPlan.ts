@@ -8,7 +8,7 @@ import type { Building } from './shadow'
 import type { SampleState } from './analysis'
 import { getSunTimes } from './sun'
 import { addDays, formatMinutes, todayInTz, zonedToUtc } from './time'
-import { breathe } from './wait'
+import { pacer } from './wait'
 
 /** More would not fit on a home screen. */
 export const WIDGET_PLACES = 5
@@ -35,10 +35,18 @@ interface Stretch {
   toSunset: boolean
 }
 
-function stretches(seat: Favourite['seat'], buildings: Building[], from: number, end: number, timeZone: string): Stretch[] {
+async function stretches(
+  seat: Favourite['seat'],
+  buildings: Building[],
+  from: number,
+  end: number,
+  timeZone: string,
+  pause: () => Promise<void>,
+): Promise<Stretch[]> {
   const [lon, lat] = seat
   const found: Stretch[] = []
   for (let at = from; at < end; ) {
+    await pause()
     const date = todayInTz(timeZone, new Date(at))
     const { state, until } = answerHere(seat, buildings, new Date(at), timeZone)
     if (found.at(-1)?.state !== state) found.push({ at, state, toSunset: until === null })
@@ -57,18 +65,20 @@ function stretches(seat: Favourite['seat'], buildings: Building[], from: number,
 }
 
 /** The lines for one place from `now` on, for `days` days, today included. */
-export function widgetSteps(
+export async function widgetSteps(
   seat: Favourite['seat'],
   buildings: Building[],
   now: Date,
   days: number,
   timeZone: string,
-): { steps: WidgetStep[]; end: number } {
+  pause = pacer(),
+): Promise<{ steps: WidgetStep[]; end: number }> {
   const from = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS
   const today = todayInTz(timeZone, now)
   const end = zonedToUtc(addDays(today, days), 0, timeZone).getTime()
   // One day further, so the last night knows what comes after it.
-  const all = stretches(seat, buildings, from, zonedToUtc(addDays(today, days + 1), 0, timeZone).getTime(), timeZone)
+  const last = zonedToUtc(addDays(today, days + 1), 0, timeZone).getTime()
+  const all = await stretches(seat, buildings, from, last, timeZone, pause)
   const clock = (at: number) => formatMinutes(minutesInTz(new Date(at), timeZone))
 
   /** At night: when the sun is back, as seen from `at`. */
@@ -111,9 +121,9 @@ export async function widgetPlan(
 ): Promise<WidgetPlan | null> {
   const plan: WidgetPlan = { places: [], end: zonedToUtc(addDays(todayInTz(timeZone, now), days), 0, timeZone).getTime() }
   for (const { favourite, buildings } of places.slice(0, WIDGET_PLACES)) {
-    await breathe()
+    const { steps } = await widgetSteps(favourite.seat, buildings, now, days, timeZone)
     if (isCancelled()) return null
-    plan.places.push({ name: favourite.name, steps: widgetSteps(favourite.seat, buildings, now, days, timeZone).steps })
+    plan.places.push({ name: favourite.name, steps })
   }
   return plan
 }

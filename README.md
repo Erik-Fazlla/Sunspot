@@ -17,6 +17,8 @@ The app has three tabs. It opens on **Nearby**.
   (or in the shade), closest first, each with the time it lasts until. "Now"
   is judged at the time you would arrive; you can also pick any daylight hour
   today or tomorrow. A place is only listed if it lasts 15 minutes or more.
+- The list lies over the map. Slide it down to see the whole map, or up for a
+  longer list (`src/components/Sheet.tsx`).
 - The map shows the same places with the shade of that moment. Tapping one
   shows its sun and shade until sunset and where it is, opens walking
   directions in Google Maps, and lets you save it.
@@ -34,17 +36,21 @@ The app has three tabs. It opens on **Nearby**.
   14:35", and which side the building or the sun is on. It says so when the
   forecast is cloudy, when the phone's position is rough, and when you are a
   few steps from a shadow's edge.
+- An **arc** shows the sun's way over your spot today (after dark: tomorrow),
+  bright where it gets through, with the total time in the sun
+  (`src/lib/daySun.ts`). Drag the sun to another hour and the answer, the
+  colours and the small map follow.
 - **Stay in the sun longer**: when the sun is about to leave you before sunset,
   it names the closest place in walking distance that keeps it at least 30
   minutes longer (or, failing that, the longest with 15 or more).
 - Between tall buildings a phone often reports a position inside one; the
-  answer is then for the nearest open ground. You can also mark your spot on
-  the map, seen from above.
+  answer is then for the nearest open ground. *Wrong spot?* lets you mark your
+  spot on the map, seen from above.
 - A **street check**: tap "I'm in sun" or "I'm in shade" and the app counts how
   often it was right. The list stays on the device (`sunspot:street-checks` in
   `localStorage`); "Copy list" copies it as text, coordinates included.
 - It reads the buildings straight from the map tiles
-  (`src/lib/nearbyBuildings.ts`), without drawing the map. If a tile is
+  (`src/lib/nearbyBuildings.ts`), not from the drawn map. If a tile is
   missing it gives no answer, because a gap would look like sun.
 
 ### Saved
