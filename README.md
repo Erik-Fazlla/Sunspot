@@ -217,7 +217,7 @@ own heights, taken from [EUBUCCO](https://eubucco.com) v0.2:
 
 The heights are **estimates**. EUBUCCO states an average error of 3 m for
 buildings of 10 to 20 m and 12 m above 20 m. Outside Greece the 5 m default
-still applies. The height data is under the ODbL, not the app's MIT licence.
+still applies. The height data is under the ODbL, not the app's licence.
 
 ### Drawing the shadows
 
@@ -645,3 +645,7 @@ Terrain from [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 [Tilezen Joerd attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 Satellite imagery: Powered by [Esri](https://www.esri.com). Sources: Esri,
 Maxar, Earthstar Geographics, and the GIS User Community.
+
+## Licence
+
+© 2026 Erik Fazlla. [All rights reserved](LICENSE).
