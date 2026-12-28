@@ -543,3 +543,7 @@ Terrain from [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 [Tilezen Joerd attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 Satellite imagery: Powered by [Esri](https://www.esri.com). Sources: Esri,
 Maxar, Earthstar Geographics, and the GIS User Community.
+
+## Licence
+
+© 2026 Erik Fazlla. [All rights reserved](LICENSE).
