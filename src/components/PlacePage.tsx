@@ -12,6 +12,7 @@ import { SmallMap } from './SmallMap'
 interface Props {
   view: PlaceView
   basemap: Basemap
+  onBasemap: (basemap: Basemap) => void
   saved: boolean
   onSave: () => void
   onBack: () => void
@@ -31,7 +32,7 @@ const SKY: Record<Cloud, string> = {
 }
 
 /** One place: what the sun does there from arriving until sunset. */
-export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
+export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: Props) {
   const { found, buildings, heading, forecastAt } = view
   const { place, point, walk, arrival, answer } = found
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -105,6 +106,7 @@ export function PlacePage({ view, basemap, saved, onSave, onBack }: Props) {
           at={arrival}
           state={answer.state}
           basemap={basemap}
+          onBasemap={onBasemap}
           label={`Where ${place.name} is on the map`}
         />
         <div className="place-page__actions">

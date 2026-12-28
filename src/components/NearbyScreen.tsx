@@ -31,6 +31,7 @@ interface Props {
   /** False while another screen is in front. */
   active: boolean
   basemap: Basemap
+  onBasemap: (basemap: Basemap) => void
   onLocate: () => void
   onMark: () => void
   onOpen: (view: PlaceView) => void
@@ -47,7 +48,7 @@ const untilTime = ({ answer }: PlaceAnswer) => (answer.until === null ? 'sunset'
 const untilLabel = (found: PlaceAnswer) => `until ${untilTime(found)}`
 
 /** Where near me is it sunny (or shady), and until when? */
-export function NearbyScreen({ state, around, failed, retry, active, basemap, onLocate, onMark, onOpen }: Props) {
+export function NearbyScreen({ state, around, failed, retry, active, basemap, onBasemap, onLocate, onMark, onOpen }: Props) {
   const now = useNow()
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
   const me = state.status === 'ready' ? state.spot.point : null
@@ -136,6 +137,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
             at={at}
             want={want}
             basemap={basemap}
+            onBasemap={onBasemap}
             covered={covered}
             untilLabel={untilLabel}
             onOpen={openPlace}

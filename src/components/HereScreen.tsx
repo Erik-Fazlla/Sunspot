@@ -25,6 +25,7 @@ interface Props {
   /** False while another tab is in front. */
   active: boolean
   basemap: Basemap
+  onBasemap: (basemap: Basemap) => void
   onLocate: () => void
   /** Let the user mark where they stand on the map. */
   onMark: () => void
@@ -59,7 +60,7 @@ function detail(answer: HereAnswer): string {
 }
 
 /** One question: am I in the sun here, and until when? */
-export function HereScreen({ state, around, active, basemap, onLocate, onMark, onKeep, onOpen }: Props) {
+export function HereScreen({ state, around, active, basemap, onBasemap, onLocate, onMark, onKeep, onOpen }: Props) {
   const now = useNow()
   // The user is standing here, so the phone's own clock is the right one.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -273,6 +274,7 @@ export function HereScreen({ state, around, active, basemap, onLocate, onMark, o
                   at={mapAt}
                   state={shown?.state ?? answer.state}
                   basemap={basemap}
+                  onBasemap={onBasemap}
                   label="The streets around you, with the shade"
                 />
               )}

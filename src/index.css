@@ -589,7 +589,8 @@ p {
   background: #ecebe6;
 }
 
-.app .places-map {
+.app .places-map,
+.app .places-map__canvas {
   position: absolute;
   inset: 0;
 }
@@ -597,6 +598,43 @@ p {
 /* Above the sheet's rounded corners, which cover the map's lower edge. */
 .places-map .maplibregl-ctrl-bottom-left {
   bottom: calc(var(--covered) + 8px);
+}
+
+.photo-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 13px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  box-shadow: 0 3px 12px rgba(20, 26, 45, 0.22);
+}
+
+.places-map .photo-button {
+  top: auto;
+  bottom: calc(var(--covered) + 12px);
+  right: 16px;
+}
+
+/* Clear of the map's own buttons, which are in the corners. */
+.photo-button--choosing {
+  top: auto;
+  right: 50%;
+  bottom: 12px;
+  transform: translateX(50%);
+}
+
+.is-marking:not(.is-adding) .photo-button--choosing {
+  bottom: 100px;
 }
 
 .nearby__bar {

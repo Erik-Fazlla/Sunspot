@@ -5,6 +5,7 @@ import { createFlatMap, drawShade, showPhoto } from '../lib/flatMap'
 import type { PlaceAnswer } from '../lib/places'
 import type { Building } from '../lib/shadow'
 import type { Basemap } from './MapView'
+import { PhotoButton } from './PhotoButton'
 
 interface Props {
   me: Position
@@ -15,6 +16,7 @@ interface Props {
   want: 'sun' | 'shade'
   /** The drawn map, or a satellite photo under the shade. */
   basemap: Basemap
+  onBasemap: (basemap: Basemap) => void
   /** Pixels at the bottom that lie under the list. */
   covered: number
   untilLabel: (found: PlaceAnswer) => string
@@ -29,7 +31,7 @@ const IN_VIEW = 8
 const PIN = { width: 104, height: 50 }
 
 /** Where the places on the list are, seen from above with the shade of that moment. */
-export function PlacesMap({ me, found, buildings, at, want, basemap, covered, untilLabel, onOpen }: Props) {
+export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, covered, untilLabel, onOpen }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -125,7 +127,8 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, covered, un
     if (found.length > 0) {
       const bounds = new LngLatBounds([me[0], me[1]], [me[0], me[1]])
       for (const { point } of found.slice(0, IN_VIEW)) bounds.extend([point[0], point[1]])
-      map.fitBounds(bounds, { padding: { top: 130, bottom: 60, left: 60, right: 60 }, maxZoom: 17, duration: 0 })
+      map.fitBounds(bounds, { // Clear of the bar at the top and the button at the bottom.
+        padding: { top: 130, bottom: 95, left: 60, right: 60 }, maxZoom: 17, duration: 0 })
     } else map.jumpTo({ center: [me[0], me[1]], zoom: 16 })
     declutter()
     return () => {
@@ -134,5 +137,10 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, covered, un
     }
   }, [found, me, want])
 
-  return <div ref={containerRef} className="places-map" style={{ '--covered': `${covered}px` } as CSSProperties} />
+  return (
+    <div className="places-map" style={{ '--covered': `${covered}px` } as CSSProperties}>
+      <div ref={containerRef} className="places-map__canvas" />
+      <PhotoButton basemap={basemap} onBasemap={onBasemap} />
+    </div>
+  )
 }

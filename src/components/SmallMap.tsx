@@ -4,6 +4,7 @@ import type { Position } from 'geojson'
 import { borrowStillMap, drawShade, returnStillMap, showPhoto } from '../lib/flatMap'
 import type { Building } from '../lib/shadow'
 import type { Basemap } from './MapView'
+import { PhotoButton } from './PhotoButton'
 
 interface Props {
   point: Position
@@ -12,6 +13,7 @@ interface Props {
   at: Date
   state: 'sun' | 'shade' | 'night'
   basemap: Basemap
+  onBasemap: (basemap: Basemap) => void
   /** What the picture shows, for screen readers. */
   label: string
 }
@@ -21,7 +23,7 @@ const ZOOM = 17
 const REACH_M = 250
 
 /** A still picture of the streets around one place, with the shade of that moment. */
-export function SmallMap({ point, buildings, at, state, basemap, label }: Props) {
+export function SmallMap({ point, buildings, at, state, basemap, onBasemap, label }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -69,6 +71,7 @@ export function SmallMap({ point, buildings, at, state, basemap, label }: Props)
   return (
     <div className="small-map" role="group" aria-label={label}>
       <div ref={containerRef} className="small-map__canvas" />
+      <PhotoButton basemap={basemap} onBasemap={onBasemap} />
     </div>
   )
 }

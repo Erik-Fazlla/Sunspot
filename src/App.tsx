@@ -5,6 +5,7 @@ import { BasemapControl, LayerToggles } from './components/LayerToggles'
 import { HereScreen } from './components/HereScreen'
 import { NearbyScreen } from './components/NearbyScreen'
 import { PlacePage } from './components/PlacePage'
+import { PhotoButton } from './components/PhotoButton'
 import { MapView, type Basemap, type LngLat } from './components/MapView'
 import { ResultCard } from './components/ResultCard'
 import { SearchBox } from './components/SearchBox'
@@ -421,6 +422,7 @@ export default function App() {
         retry={retryAround}
         active={inFront('nearby')}
         basemap={basemap}
+        onBasemap={setBasemap}
         onLocate={locateSpot}
         onMark={startMarking}
         onOpen={openView}
@@ -430,6 +432,7 @@ export default function App() {
         around={around}
         active={inFront('here')}
         basemap={basemap}
+        onBasemap={setBasemap}
         onLocate={locateSpot}
         onMark={startMarking}
         onKeep={startAdding}
@@ -446,8 +449,6 @@ export default function App() {
         alerts={alerts}
         widgetChoice={widgetChoice}
         onWidgetChoice={setWidgetChoice}
-        basemap={basemap}
-        onBasemap={setBasemap}
         onOpen={openView}
         onRemove={(gone) => favourites.toggle({ place: gone, point: gone.seat })}
         onAdd={() => startAdding()}
@@ -457,6 +458,7 @@ export default function App() {
         <PlacePage
           view={view}
           basemap={basemap}
+          onBasemap={setBasemap}
           saved={favourites.isSaved(view.found.place)}
           onSave={() => favourites.toggle(view.found)}
           onBack={goBack}
@@ -474,7 +476,8 @@ export default function App() {
           windowEndMin={windowEnd}
           sunStrength={currentFactor}
           basemap={basemap}
-          imageryOpacity={imageryOpacity}
+          // Untouched while a spot is chosen, so it is easy to recognise.
+          imageryOpacity={choosing ? 1 : imageryOpacity}
           showSunDirection={showSunDirection}
           showSunHours={showSunHours}
           showTerrain={showTerrain}
@@ -492,6 +495,9 @@ export default function App() {
           onBuildingsChange={setBuildings}
           onViewChange={onViewChange}
         />
+      )}
+      {(adding || marking) && (
+        <PhotoButton className="photo-button--choosing" basemap={basemap} onBasemap={setBasemap} />
       )}
       {adding && (
         <AddPlace

@@ -27,8 +27,6 @@ export interface SavedScreenProps {
   /** The places chosen for the home-screen widget; empty for the newest. */
   widgetChoice: string[]
   onWidgetChoice: (choice: string[]) => void
-  basemap: 'map' | 'satellite'
-  onBasemap: (basemap: 'map' | 'satellite') => void
   onOpen: (view: PlaceView) => void
   onRemove: (favourite: Favourite) => void
   /** Choose a place on the map. */
@@ -49,8 +47,6 @@ export function SavedScreen({
   alerts,
   widgetChoice,
   onWidgetChoice,
-  basemap,
-  onBasemap,
   onOpen,
   onRemove,
   onAdd,
@@ -145,12 +141,6 @@ export function SavedScreen({
         note={offline ? keepNote(keep) : KEEP_NOTE}
         on={offline}
         onChange={onOffline}
-      />
-      <Setting
-        name="Satellite picture"
-        note="Instead of the drawn map. Needs internet."
-        on={basemap === 'satellite'}
-        onChange={(on) => onBasemap(on ? 'satellite' : 'map')}
       />
       <button type="button" className="setting setting--link" onClick={onPlanner}>
         <span className="setting__text">

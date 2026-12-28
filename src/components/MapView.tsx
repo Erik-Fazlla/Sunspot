@@ -84,6 +84,8 @@ const IMAGERY_LAYER = 'sunspot-imagery'
 const BUILDING_OPACITY_ON_MAP = 0.94
 /** Over a photo the 3D buildings turn into faint glass boxes, so the real roofs show through. */
 const BUILDING_OPACITY_ON_IMAGERY = 0.28
+/** While a spot is chosen on the photo, shade is only a tint: the ground must be recognisable. */
+const SHADE_OPACITY_CHOOSING = 0.25
 
 // Elevation is loaded twice on purpose: MapLibre advises separate sources for
 // the 3D terrain mesh and the hillshade layer.
@@ -522,9 +524,10 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map?.getLayer(SHADOW_LAYER)) return
-    map.setPaintProperty(SHADOW_LAYER, 'raster-opacity', SHADE_OPACITY[basemap])
+    const choosing = fromAbove && basemap === 'satellite'
+    map.setPaintProperty(SHADOW_LAYER, 'raster-opacity', choosing ? SHADE_OPACITY_CHOOSING : SHADE_OPACITY[basemap])
     map.setPaintProperty(SUN_HOURS_LAYER, 'raster-opacity', showSunHours ? SUN_HOURS_OPACITY[basemap] : 0)
-  }, [ready, basemap, showSunHours])
+  }, [ready, basemap, showSunHours, fromAbove])
 
   // Satellite photo under the shadows. Its tiles are only requested once it is switched on.
   useEffect(() => {
@@ -557,10 +560,10 @@ export function MapView({
       map.setPaintProperty(
         BUILDING_3D_LAYER,
         'fill-extrusion-opacity',
-        satellite ? BUILDING_OPACITY_ON_IMAGERY : BUILDING_OPACITY_ON_MAP,
+        !satellite ? BUILDING_OPACITY_ON_MAP : fromAbove ? 0 : BUILDING_OPACITY_ON_IMAGERY,
       )
     }
-  }, [ready, basemap, imageryOpacity])
+  }, [ready, basemap, imageryOpacity, fromAbove])
 
   // Labels are pale-on-light for the drawn map and white-on-dark over a photo.
   useEffect(() => {

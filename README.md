@@ -79,9 +79,12 @@ The app has three tabs. It opens on **Nearby**.
   handed to Android each time the app opens (`src/lib/sunAlerts.ts`), so they
   arrive with the app closed and without a server, but stop after a week in
   which the app is not opened. Android may deliver them up to an hour late.
-- **Satellite picture** shows an aerial photo instead of the drawn map, on every
-  map in the app.
 - **3D map and day planner** opens the planner described next.
+
+Every map has a **Satellite / Map** button that swaps the drawn map for an aerial
+photo; the choice holds for all of them. While you choose a spot (**Add your own
+place**, **Wrong spot?**) the photo is shown at full strength with the shade as a
+light tint, so the place is easy to recognise.
 
 ### 3D map and day planner
 
