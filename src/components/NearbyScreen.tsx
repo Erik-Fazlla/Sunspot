@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForecast } from '../hooks/useForecast'
 import { useNow } from '../hooks/useNow'
 import { useSky } from '../hooks/useSky'
@@ -65,6 +65,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
 
   /** How much of the map the list covers, in pixels. */
   const [covered, setCovered] = useState(0)
+  const bar = useRef<HTMLDivElement>(null)
   const [cafes, setCafes] = useState(CAFES_AT_A_TIME)
   // Everything the list depends on; a list for another question is not shown.
   const question = useMemo(
@@ -142,13 +143,14 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
             basemap={basemap}
             onBasemap={onBasemap}
             covered={covered}
+            bar={bar}
             untilLabel={untilLabel}
             sunLabel={sunAt}
             onOpen={openPlace}
           />
         )}
       </div>
-      <div className="nearby__bar">
+      <div ref={bar} className="nearby__bar">
         <div className="nearby__want" role="group" aria-label="What are you after?">
           {(['sun', 'shade'] as const).map((option) => (
             <button

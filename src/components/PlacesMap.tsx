@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { LngLatBounds, Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { Position } from 'geojson'
 import { createFlatMap, drawShade, showPhoto } from '../lib/flatMap'
@@ -19,6 +19,8 @@ interface Props {
   onBasemap: (basemap: Basemap) => void
   /** Pixels at the bottom that lie under the list. */
   covered: number
+  /** What lies over the top of the map. */
+  bar: RefObject<HTMLElement | null>
   untilLabel: (found: PlaceAnswer) => string
   /** "50% sun"; null in the shade or while the forecast is not there. A new function redraws the pins' words. */
   sunLabel: (found: PlaceAnswer) => string | null
@@ -35,7 +37,7 @@ const PIN = { width: 104, height: 60 }
 const BUTTON = { width: 158, height: 64 }
 
 /** Where the places on the list are, seen from above with the shade of that moment. */
-export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, covered, untilLabel, sunLabel, onOpen }: Props) {
+export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, covered, bar, untilLabel, sunLabel, onOpen }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -113,17 +115,22 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
       return { entry, element, position, marker: new Marker({ element, anchor: 'center' }).setLngLat(position).addTo(map) }
     })
     pinsRef.current = pins
+    const barBottom = () => (bar.current?.getBoundingClientRect().bottom ?? 0) - map.getContainer().getBoundingClientRect().top
     const declutter = () => {
       const taken: { x: number; y: number }[] = []
       const self = map.project([me[0], me[1]])
-      const { clientWidth, clientHeight } = map.getContainer()
-      const button = { left: clientWidth - BUTTON.width, top: clientHeight - coveredNow.current - BUTTON.height }
+      const { clientWidth: right, clientHeight } = map.getContainer()
+      const [top, bottom] = [barBottom(), clientHeight - coveredNow.current]
       for (const { element, position } of pins) {
         const spot = map.project(position)
         const free =
           !taken.some(({ x, y }) => Math.abs(x - spot.x) < PIN.width && Math.abs(y - spot.y) < PIN.height) &&
-          // Half under the button it could not be read.
-          !(spot.x + PIN.width / 2 > button.left && spot.y + PIN.height / 2 > button.top) &&
+          // Cut off by the bar, the list, the button or the edge it could not be read.
+          spot.x >= PIN.width / 2 &&
+          spot.x <= right - PIN.width / 2 &&
+          spot.y >= top + PIN.height / 2 &&
+          spot.y <= bottom - PIN.height / 2 &&
+          !(spot.x + PIN.width / 2 > right - BUTTON.width && spot.y + PIN.height / 2 > bottom - BUTTON.height) &&
           // Never over the user's own dot.
           (Math.abs(self.x - spot.x) > PIN.width / 2 + 10 || Math.abs(self.y - spot.y) > PIN.height / 2 + 10)
         element.classList.toggle('is-dot', !free)
@@ -137,7 +144,7 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
       const bounds = new LngLatBounds([me[0], me[1]], [me[0], me[1]])
       for (const { point } of found.slice(0, IN_VIEW)) bounds.extend([point[0], point[1]])
       map.fitBounds(bounds, { // Clear of the bar at the top and the button at the bottom.
-        padding: { top: 130, bottom: 95, left: 60, right: 60 }, maxZoom: 17, duration: 0 })
+        padding: { top: barBottom() + PIN.height / 2 + 8, bottom: 95, left: 60, right: 60 }, maxZoom: 17, duration: 0 })
     } else map.jumpTo({ center: [me[0], me[1]], zoom: 16 })
     declutter()
     return () => {
@@ -145,7 +152,7 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
       map.off('moveend', declutter)
       for (const { marker } of pins) marker.remove()
     }
-  }, [found, me, want])
+  }, [found, me, want, bar])
 
   // The words on the pins. The forecast often comes later than the places.
   useEffect(() => {
