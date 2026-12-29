@@ -55,6 +55,14 @@ The app has three tabs. It opens on **Nearby**.
   (`src/lib/nearbyBuildings.ts`), not from the drawn map. If a tile is
   missing it gives no answer, because a gap would look like sun.
 
+### A place's page
+
+- Lists, pins and saved places show for example "50% sun until 16:20": how much
+  of a clear sky's sun the forecast clouds let through until the shade arrives.
+- **How much sun**: pick two times and see the share of full sunlight between
+  them, with shade and clouds both counted (`src/lib/sunWindow.ts`), and a bar
+  for every hour that is left of the day.
+
 ### Saved
 
 - The places you saved, each with what the sun does there now (after dark: the
@@ -67,8 +75,8 @@ The app has three tabs. It opens on **Nearby**.
   the widget needs no connection and never asks for your location.
   "20% sun" is how much of that sun the forecast clouds let through, for today
   and tomorrow only. The widget shows as many places as its height has
-  room for: the newest saved ones, or those chosen under *Widget places*, in the
-  order they were tapped.
+  room for: the newest saved ones, or those chosen in Saved under
+  *Home-screen widget*, in the order they were tapped.
 - **Work without internet** (on by default) keeps the map, buildings and a
   7-day forecast around each saved place on the device.
 - **Daily sun plan** (Android app only, off by default) is one message a day: which

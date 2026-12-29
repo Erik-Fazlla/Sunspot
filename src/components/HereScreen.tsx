@@ -254,7 +254,6 @@ export function HereScreen({ state, around, active, basemap, onBasemap, onLocate
                   onOpen({
                     found: longer,
                     buildings: around.buildings,
-                    heading: 'From when you get there until sunset',
                   })
                 }
               >

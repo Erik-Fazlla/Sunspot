@@ -3,7 +3,7 @@ import type { Position } from 'geojson'
 import { useSavedAnswers } from '../hooks/useSavedAnswers'
 import { useSunShare } from '../hooks/useSunShare'
 import type { SunAlerts } from '../hooks/useSunAlerts'
-import { cloudNote } from '../lib/daySun'
+import { sunNote } from '../lib/daySun'
 import type { Favourite, KeepState } from '../lib/favourites'
 import type { PlaceView } from '../lib/places'
 import { rowWords, savedView, type SavedRow } from '../lib/savedAnswers'
@@ -107,6 +107,13 @@ export function SavedScreen({
         </p>
       )}
 
+      {hasWidget() && favourites.length > 0 && (
+        <section>
+          <h2>Home-screen widget</h2>
+          <WidgetPlaces favourites={favourites} choice={widgetChoice} onChoice={onWidgetChoice} />
+        </section>
+      )}
+
       <h2>Settings</h2>
       {alerts.state.status !== 'unavailable' && (
         <Setting
@@ -131,10 +138,6 @@ export function SavedScreen({
             }}
           />
         </label>
-      )}
-      {/* With one place there is nothing to choose. */}
-      {hasWidget() && favourites.length > 1 && (
-        <WidgetPlaces favourites={favourites} choice={widgetChoice} onChoice={onWidgetChoice} />
       )}
       <Setting
         name="Work without internet"
@@ -204,7 +207,7 @@ function PlaceRow({ favourite, row, timeZone, onTap }: PlaceRowProps) {
     <button type="button" className="saved-row" disabled={isNight} aria-busy={!row} onClick={onTap}>
       <span className="saved-row__name">
         <strong>{favourite.name}</strong>
-        {share !== null && <span>{cloudNote(share)}</span>}
+        {share !== null && <span>{sunNote(share)}</span>}
       </span>
       <span className={`saved-row__until saved-row__until--${tone}`}>
         {row ? (

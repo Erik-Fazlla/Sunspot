@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useForecast } from '../hooks/useForecast'
 import { useNow } from '../hooks/useNow'
 import { useSky } from '../hooks/useSky'
 import type { SpotState } from '../hooks/useSpot'
 import { useStoredChoice } from '../hooks/useStoredBoolean'
-import { cloudNote, sunShare } from '../lib/daySun'
+import { sunNote, sunShare } from '../lib/daySun'
 import type { Surroundings } from '../lib/nearbyBuildings'
 import {
   firstChoice,
@@ -90,11 +90,15 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
 
   // One forecast for everything in walking distance.
   const forecast = useForecast(me?.[1] ?? 0, me?.[0] ?? 0, todayInTz(timeZone, at), me !== null && choice !== null)
-  const cloudsAt = ({ answer, arrival }: PlaceAnswer) => {
-    if (!me || forecast.status !== 'ready') return null
-    const share = sunShare(answer, arrival, forecast.forecast.hours, me, timeZone)
-    return share === null ? null : cloudNote(share)
-  }
+  const hours = forecast.status === 'ready' ? forecast.forecast.hours : null
+  const sunAt = useCallback(
+    ({ answer, arrival }: PlaceAnswer) => {
+      if (!me || !hours) return null
+      const share = sunShare(answer, arrival, hours, me, timeZone)
+      return share === null ? null : sunNote(share)
+    },
+    [me, hours, timeZone],
+  )
 
   /** "now", "at 15:00 or "tomorrow at 12:00". */
   const when = onTheWay ? 'now' : (choice?.label.replace('Tomorrow ', 'tomorrow at ').replace(/^(\d)/, 'at $1') ?? '')
@@ -103,7 +107,6 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
     onOpen({
       found,
       buildings: around.buildings,
-      heading: `From ${onTheWay ? 'when you get there' : when.replace(/^at /, '')} until sunset`,
       forecastAt: me ?? undefined,
     })
   }
@@ -140,6 +143,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
             onBasemap={onBasemap}
             covered={covered}
             untilLabel={untilLabel}
+            sunLabel={sunAt}
             onOpen={openPlace}
           />
         )}
@@ -213,7 +217,7 @@ export function NearbyScreen({ state, around, failed, retry, active, basemap, on
                       <span>
                         {KIND[found.place.kind]}, {found.walk} min walk
                       </span>
-                      {cloudsAt(found) && <span>{cloudsAt(found)}</span>}
+                      {sunAt(found) && <strong className="nearby__sun">{sunAt(found)}</strong>}
                     </span>
                     <span className="nearby__until">
                       <span>until</span>

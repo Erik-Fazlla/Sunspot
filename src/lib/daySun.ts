@@ -101,11 +101,7 @@ export function sunShare(answer: HereAnswer, at: Date, hours: HourWeather[], poi
 export const toPercent = (share: number) => Math.round(share * 20) * 5
 
 /** For a row in a list. */
-export function cloudNote(share: number): string {
-  const percent = toPercent(share)
-  if (percent >= 90) return 'Clear sky'
-  return percent <= 5 ? 'Thick cloud' : `Clouds let ${percent}% through`
-}
+export const sunNote = (share: number) => `${toPercent(share)}% sun`
 
 /** Rounded to 5%: the forecast is not more exact than that. About the whole day, or one `time` ("10:00"). Fits one line. */
 export function cloudWords(share: number, time?: string): string {

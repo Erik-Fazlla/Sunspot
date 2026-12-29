@@ -70,17 +70,13 @@ export function savedAnswer(favourite: Favourite, me: Position | null, answer: H
   }
 }
 
-/** The heading over the bar on the opened page. */
-export const savedHeading = ({ isNow, label }: Pick<SavedMoment, 'isNow' | 'label'>) =>
-  `From ${isNow ? 'now' : label.replace(/^At /, '').replace('Tomorrow', 'tomorrow')} until sunset`
-
 /** The page a ready row opens. */
 export function savedView(
   favourite: Favourite,
   me: Position | null,
   { answer, moment, buildings }: Extract<SavedRow, { status: 'ready' }>,
 ): PlaceView {
-  return { found: savedAnswer(favourite, me, answer, moment.at), buildings, heading: savedHeading(moment) }
+  return { found: savedAnswer(favourite, me, answer, moment.at), buildings }
 }
 
 export interface RowWords {

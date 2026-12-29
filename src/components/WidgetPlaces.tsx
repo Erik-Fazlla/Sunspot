@@ -10,7 +10,7 @@ interface Props {
   onChoice: (choice: string[]) => void
 }
 
-/** The setting for which saved places the home-screen widget shows. */
+/** The choice of which saved places the home-screen widget shows. */
 export function WidgetPlaces({ favourites, choice, onChoice }: Props) {
   const [open, setOpen] = useState(false)
   const listId = useId()
@@ -27,8 +27,8 @@ export function WidgetPlaces({ favourites, choice, onChoice }: Props) {
         onClick={() => setOpen(!open)}
       >
         <span className="setting__text">
-          <strong>Widget places</strong>
-          <span>{chosen.length > 0 ? chosen.map(({ name }) => name).join(', ') : 'Newest saved first'}</span>
+          <strong>Choose what it shows</strong>
+          <span>{chosen.length > 0 ? `Now: ${chosen.map(({ name }) => name).join(', ')}` : `Now: the newest first, ${favourites[0].name}`}</span>
         </span>
         <span className="setting__more" aria-hidden="true" />
       </button>

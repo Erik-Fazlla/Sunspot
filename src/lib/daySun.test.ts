@@ -1,6 +1,6 @@
 import type { Position } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import { cloudNote, cloudWords, daySun, hoursWords, stretchAt, sunShare, sunThroughClouds } from './daySun'
+import { cloudWords, daySun, hoursWords, stretchAt, sunNote, sunShare, sunThroughClouds } from './daySun'
 import { answerHere, type HereAnswer } from './here'
 import { metersToDegrees, type Building } from './shadow'
 import { zonedToUtc } from './time'
@@ -89,7 +89,7 @@ describe('sunThroughClouds', () => {
     expect(sunShare(sun, at, cover, POINT, TZ)).toBeCloseTo(30 / 60)
     expect(sunShare({ ...sun, until: null }, at, cover, POINT, TZ)).toBeCloseTo(30 / 90)
     expect(sunShare({ ...sun, state: 'shade' }, at, cover, POINT, TZ)).toBeNull()
-    expect([1, 0.38, 0.01].map(cloudNote)).toEqual(['Clear sky', 'Clouds let 40% through', 'Thick cloud'])
+    expect([1, 0.38, 0.01].map(sunNote)).toEqual(['100% sun', '40% sun', '0% sun'])
   })
 
   it('is put in words, to the nearest 5%', () => {

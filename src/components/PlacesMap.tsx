@@ -20,6 +20,8 @@ interface Props {
   /** Pixels at the bottom that lie under the list. */
   covered: number
   untilLabel: (found: PlaceAnswer) => string
+  /** "50% sun"; null in the shade or while the forecast is not there. A new function redraws the pins' words. */
+  sunLabel: (found: PlaceAnswer) => string | null
   onOpen: (found: PlaceAnswer) => void
 }
 
@@ -28,16 +30,19 @@ const REACH_M = 500
 /** The closest places shown when the map opens; the rest are a pinch away. */
 const IN_VIEW = 8
 /** A pin with a time on it, in pixels, with a little air around it. */
-const PIN = { width: 104, height: 50 }
+const PIN = { width: 104, height: 60 }
+/** The corner over the list that the map's own button takes, with its margins. */
+const BUTTON = { width: 158, height: 64 }
 
 /** Where the places on the list are, seen from above with the shade of that moment. */
-export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, covered, untilLabel, onOpen }: Props) {
+export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, covered, untilLabel, sunLabel, onOpen }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
   const satellite = basemap === 'satellite'
   const latest = useRef({ untilLabel, onOpen })
   const coveredNow = useRef(covered)
+  const pinsRef = useRef<{ entry: PlaceAnswer; element: HTMLElement }[]>([])
   useEffect(() => {
     coveredNow.current = covered
     latest.current = { untilLabel, onOpen }
@@ -100,22 +105,25 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
       const element = document.createElement('button')
       element.type = 'button'
       element.className = `place-pin place-pin--${want}`
-      element.textContent = latest.current.untilLabel(entry)
-      element.setAttribute('aria-label', `${entry.place.name}, ${want} ${element.textContent}`)
       element.addEventListener('click', (event) => {
         event.stopPropagation()
         latest.current.onOpen(entry)
       })
       const position: [number, number] = [entry.point[0], entry.point[1]]
-      return { element, position, marker: new Marker({ element, anchor: 'center' }).setLngLat(position).addTo(map) }
+      return { entry, element, position, marker: new Marker({ element, anchor: 'center' }).setLngLat(position).addTo(map) }
     })
+    pinsRef.current = pins
     const declutter = () => {
       const taken: { x: number; y: number }[] = []
       const self = map.project([me[0], me[1]])
+      const { clientWidth, clientHeight } = map.getContainer()
+      const button = { left: clientWidth - BUTTON.width, top: clientHeight - coveredNow.current - BUTTON.height }
       for (const { element, position } of pins) {
         const spot = map.project(position)
         const free =
           !taken.some(({ x, y }) => Math.abs(x - spot.x) < PIN.width && Math.abs(y - spot.y) < PIN.height) &&
+          // Half under the button it could not be read.
+          !(spot.x + PIN.width / 2 > button.left && spot.y + PIN.height / 2 > button.top) &&
           // Never over the user's own dot.
           (Math.abs(self.x - spot.x) > PIN.width / 2 + 10 || Math.abs(self.y - spot.y) > PIN.height / 2 + 10)
         element.classList.toggle('is-dot', !free)
@@ -123,6 +131,7 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
       }
     }
     map.on('zoom', declutter)
+    map.on('moveend', declutter)
     map.setPadding({ top: 0, right: 0, bottom: coveredNow.current, left: 0 })
     if (found.length > 0) {
       const bounds = new LngLatBounds([me[0], me[1]], [me[0], me[1]])
@@ -133,9 +142,26 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
     declutter()
     return () => {
       map.off('zoom', declutter)
+      map.off('moveend', declutter)
       for (const { marker } of pins) marker.remove()
     }
   }, [found, me, want])
+
+  // The words on the pins. The forecast often comes later than the places.
+  useEffect(() => {
+    for (const { entry, element } of pinsRef.current) {
+      const sun = sunLabel(entry)
+      const until = latest.current.untilLabel(entry)
+      const lines = [sun, until].flatMap((text, i) => {
+        if (!text) return []
+        const line = document.createElement(i === 0 ? 'strong' : 'span')
+        line.textContent = text
+        return [line]
+      })
+      element.replaceChildren(...lines)
+      element.setAttribute('aria-label', `${entry.place.name}, ${want} ${until}${sun ? `, ${sun}` : ''}`)
+    }
+  }, [found, me, want, sunLabel])
 
   return (
     <div className="places-map" style={{ '--covered': `${covered}px` } as CSSProperties}>

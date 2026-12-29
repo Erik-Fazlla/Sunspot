@@ -183,8 +183,6 @@ export interface PlaceAnswer {
 export interface PlaceView {
   found: PlaceAnswer
   buildings: Building[]
-  /** Above the bar that runs until sunset, e.g. "From now until sunset". */
-  heading: string
   /** Where the list took its forecast for, so that the page says the same. */
   forecastAt?: Position
 }

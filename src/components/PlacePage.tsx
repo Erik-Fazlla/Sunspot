@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useSky, type Cloud } from '../hooks/useSky'
 import { useSunShare } from '../hooks/useSunShare'
-import { analyzePoint } from '../lib/analysis'
-import { cloudWords } from '../lib/daySun'
-import { minutesInTz, SIDE_NAME } from '../lib/here'
+import { sunNote } from '../lib/daySun'
+import { SIDE_NAME } from '../lib/here'
 import type { PlaceKind, PlaceView } from '../lib/places'
-import { formatMinutes, parseTimeInput, todayInTz } from '../lib/time'
+import { formatMinutes } from '../lib/time'
 import type { Basemap } from './MapView'
 import { SmallMap } from './SmallMap'
+import { SunWindow } from './SunWindow'
 
 interface Props {
   view: PlaceView
@@ -33,7 +33,7 @@ const SKY: Record<Cloud, string> = {
 
 /** One place: what the sun does there from arriving until sunset. */
 export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: Props) {
-  const { found, buildings, heading, forecastAt } = view
+  const { found, buildings, forecastAt } = view
   const { place, point, walk, arrival, answer } = found
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
   // Tells a screen reader that a page opened, and what it says.
@@ -42,20 +42,6 @@ export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: P
   const [skyLon, skyLat] = forecastAt ?? point
   const cloud = useSky(skyLat, skyLon, arrival, timeZone, true)
   const share = useSunShare(forecastAt ?? point, answer, arrival, timeZone)
-  const start = minutesInTz(arrival, timeZone)
-  const sunset = answer.sunset === null ? 1439 : (parseTimeInput(answer.sunset) ?? 1439)
-
-  const stretches = useMemo(() => {
-    const { samples } = analyzePoint(point, buildings, todayInTz(timeZone, arrival), start, sunset, timeZone)
-    const merged: { state: 'sun' | 'shade'; minutes: number }[] = []
-    for (const { state, duration } of samples) {
-      if (state === 'night') continue
-      const last = merged.at(-1)
-      if (last?.state === state) last.minutes += duration
-      else merged.push({ state, minutes: duration })
-    }
-    return merged
-  }, [point, buildings, timeZone, arrival, start, sunset])
 
   const word = answer.state === 'sun' ? 'Sun' : 'Shade'
   return (
@@ -68,27 +54,17 @@ export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: P
         <h1 ref={title} tabIndex={-1}>
           {word} until {answer.until === null ? 'sunset' : formatMinutes(answer.until)}
         </h1>
+        {share !== null && <p className="place-page__share">{sunNote(share)} until then</p>}
       </header>
       <div className="place-page__body">
-        <h2>{heading}</h2>
-        <div>
-          <div
-            className="day-bar"
-            role="img"
-            aria-label={stretches.map(({ state, minutes }) => `${state} for ${minutes} minutes`).join(', then ')}
-          >
-            {stretches.map(({ state, minutes }, i) => (
-              <span key={i} className={`day-bar__${state}`} style={{ flexGrow: minutes }}>
-                {minutes / (sunset - start) > 0.22 && (state === 'sun' ? 'Sun' : 'Shade')}
-              </span>
-            ))}
-          </div>
-          <div className="day-bar__ends">
-            <span>{formatMinutes(start)}</span>
-            <span>{formatMinutes(sunset)}</span>
-          </div>
-        </div>
-        {share !== null && <p className="place-page__clouds">{cloudWords(share)}</p>}
+        <SunWindow
+          point={point}
+          buildings={buildings}
+          arrival={arrival}
+          sunEnds={answer.state === 'sun' ? answer.until : null}
+          forecastAt={forecastAt ?? point}
+          timeZone={timeZone}
+        />
         <p>
           {walk !== null && `About ${walk} min walk.`}
           {answer.until !== null &&
