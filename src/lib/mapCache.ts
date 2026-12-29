@@ -11,6 +11,7 @@
 import { appBase, detailTile, hasHeights, heightUrl } from './heightTiles'
 import { withRealHeights } from './heightWorkerClient'
 import { storeKey, storePolicy, TILE_HOST } from './offlineArea'
+import { fetchTreeSquare, isTreeUrl } from './treeTiles'
 
 /** Addresses rewritten to this scheme are answered by `loadFromStore`. */
 export const STORE_PROTOCOL = 'ofm'
@@ -68,9 +69,12 @@ function withTimeout(signal: AbortSignal | undefined, ms: number): { signal: Abo
   }
 }
 
+/** Straight from the network. Trees are a small part of a big file, so they take their own way. */
+const fetchFile = (url: string, signal?: AbortSignal) => (isTreeUrl(url) ? fetchTreeSquare(url, signal) : fetch(url, { signal }))
+
 /** Fetch a tile-server file through the store (see `StorePolicy` for the order). */
 export async function storedFetch(url: string, signal?: AbortSignal): Promise<Response> {
-  if (!hasStore()) return fetch(url, { signal })
+  if (!hasStore()) return fetchFile(url, signal)
   const key = storeKey(url)
   const fresh = storePolicy(url) === 'fresh'
   const hit = await lookup(key)
@@ -78,7 +82,7 @@ export async function storedFetch(url: string, signal?: AbortSignal): Promise<Re
 
   const limit = hit ? withTimeout(signal, FRESH_TIMEOUT_MS) : null
   try {
-    const response = await fetch(url, { signal: limit?.signal ?? signal })
+    const response = await fetchFile(url, limit?.signal ?? signal)
     if (response.ok) void remember(key, response.clone()).catch(() => {})
     else if (hit) return hit
     return response
@@ -189,7 +193,7 @@ export async function saveToStore(
       try {
         let response = await saved.match(key)
         if (!response) {
-          response = (await recent.match(key)) ?? (await fetch(url))
+          response = (await recent.match(key)) ?? (await fetchFile(url))
           // "Nothing here" (open sea, say) is an answer, not a failure.
           if (response.ok) await saved.put(key, response.clone())
           else if (response.status !== 404 && response.status !== 204) result.failed++

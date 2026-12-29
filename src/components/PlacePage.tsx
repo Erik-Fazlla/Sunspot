@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useSky, type Cloud } from '../hooks/useSky'
 import { useSunShare } from '../hooks/useSunShare'
 import { sunNote } from '../lib/daySun'
-import { SIDE_NAME } from '../lib/here'
+import { answerHere, SIDE_NAME } from '../lib/here'
 import type { PlaceKind, PlaceView } from '../lib/places'
+import { withoutTrees } from '../lib/shadow'
 import { formatMinutes } from '../lib/time'
 import type { Basemap } from './MapView'
 import { SmallMap } from './SmallMap'
@@ -15,6 +16,8 @@ interface Props {
   onBasemap: (basemap: Basemap) => void
   saved: boolean
   onSave: () => void
+  /** Show the exact spot on the map; only for a saved place. */
+  onMove?: () => void
   onBack: () => void
 }
 
@@ -32,7 +35,7 @@ const SKY: Record<Cloud, string> = {
 }
 
 /** One place: what the sun does there from arriving until sunset. */
-export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: Props) {
+export function PlacePage({ view, basemap, onBasemap, saved, onSave, onMove, onBack }: Props) {
   const { found, buildings, forecastAt } = view
   const { place, point, walk, arrival, answer } = found
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
@@ -42,6 +45,14 @@ export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: P
   const [skyLon, skyLat] = forecastAt ?? point
   const cloud = useSky(skyLat, skyLon, arrival, timeZone, true)
   const share = useSunShare(forecastAt ?? point, answer, arrival, timeZone)
+
+  const hasTrees = buildings.some(({ canopy }) => canopy)
+  // Leaves fall and trees are felled, so when trees decide, it also says what the buildings alone do.
+  const bare = useMemo(() => {
+    if (answer.shadedBy !== 'tree') return null
+    const { state, until } = answerHere(point, withoutTrees(buildings), arrival, timeZone)
+    return `${state === 'sun' ? 'sun' : 'shade'} until ${until === null ? 'sunset' : formatMinutes(until)}`
+  }, [answer, point, buildings, arrival, timeZone])
 
   const word = answer.state === 'sun' ? 'Sun' : 'Shade'
   return (
@@ -69,12 +80,17 @@ export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: P
           {walk !== null && `About ${walk} min walk.`}
           {answer.until !== null &&
             answer.state === 'sun' &&
-            ` A building to the ${SIDE_NAME[answer.sunSide ?? 'S']} takes the sun at ${formatMinutes(answer.until)}.`}
+            ` A ${answer.shadedBy ?? 'building'} to the ${SIDE_NAME[answer.sunSide ?? 'S']} takes the sun at ${formatMinutes(answer.until)}.`}
+          {answer.state === 'shade' && answer.shadedBy === 'tree' && ' The shade comes from trees.'}
+          {bare && ` If they’re bare or gone: ${bare}.`}
           {cloud && (share === null || cloud === 'rain') && ` ${SKY[cloud]}`}
         </p>
         <p className="place-page__small">
-          {WHERE[place.kind]}
-          {answer.nearEdge && ' A few steps away it may be different.'} Trees and awnings aren’t counted.
+          {place.picked ? WHERE.own : WHERE[place.kind]}
+          {answer.nearEdge && ' A few steps away it may be different.'}{' '}
+          {hasTrees
+            ? 'Trees are seen from satellite photos that can be a few years old. Awnings aren’t counted.'
+            : 'Trees couldn’t be loaded, so only buildings are counted.'}
         </p>
         <SmallMap
           point={point}
@@ -85,6 +101,11 @@ export function PlacePage({ view, basemap, onBasemap, saved, onSave, onBack }: P
           onBasemap={onBasemap}
           label={`Where ${place.name} is on the map`}
         />
+        {onMove && (
+          <button type="button" className="here__second" onClick={onMove}>
+            Not the exact spot? Move it
+          </button>
+        )}
         <div className="place-page__actions">
           <a
             className="here__main"

@@ -5,11 +5,13 @@ import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile'
 import type { Position } from 'geojson'
 import { PbfReader } from 'pbf'
 import { BUILDING_SOURCE_LAYER, MAX_SHADOW_LENGTH_M } from './constants'
-import { mapTile } from './mapCache'
+import { mapTile, storedFetch } from './mapCache'
 import { fillTileUrl, TILE_MAX_ZOOM, tilesForArea, type TileId } from './offlineArea'
 import { NEARBY_M, placesFrom, type Around, type NearbyPlace, type PlaceFeature, type Street } from './places'
 import { readMapIndex } from './savedPlaces'
-import { buildingsFromFeatures, metersToDegrees, type Building } from './shadow'
+import { buildingsFromFeatures, metersToDegrees, treesAsCaster, type Building } from './shadow'
+import { makeCanopy } from './trees'
+import { TREE_PX, TREE_ZOOM, treeUrl, unpackTrees } from './treeTiles'
 import { pacer } from './wait'
 
 /** Shadows reach this far; the rest is room for a corrected position. */
@@ -68,19 +70,49 @@ async function buildingsIn(tiles: { id: TileId; tile: VectorTile }[], lat: numbe
   return buildingsFromFeatures(near)
 }
 
+/** Trees throw much shorter shadows than tower blocks. */
+const TREE_REACH_M = 150
+/** Buildings are the bigger part of the answer: they do not wait longer than this for the trees. */
+const TREE_LIMIT_MS = 8000
+
+/** The trees around a spot; none when they cannot be had, since an answer without them is still of use. */
+async function treesIn(lat: number, lon: number, radiusM: number): Promise<Building[]> {
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), TREE_LIMIT_MS)
+  const late = new Promise<never>((_, reject) => stop.signal.addEventListener('abort', () => reject(new Error('too slow'))))
+  try {
+    const all = tilesForArea(lat, lon, radiusM, TREE_ZOOM, TREE_ZOOM).map(async (tile) => {
+      const response = await storedFetch(treeUrl(tile), stop.signal)
+      const heights = await unpackTrees(await response.arrayBuffer())
+      return treesAsCaster(makeCanopy(tile, TREE_PX, heights))
+    })
+    return await Promise.race([Promise.all(all), late])
+  } catch (error) {
+    console.warn('[trees] only buildings are counted:', error)
+    return []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** The shade is also drawn on a small map, which shows a little more than the spot itself. */
 const DRAWN_M = 250
 /** Places read lately; several screens ask about the same ones. */
 const READ_LIMIT = 12
 const lately = new Map<string, Promise<Building[]>>()
 
-/** Every building that could shade a spot, or the small map around it. */
+/** Every building and tree that could shade a spot, or the small map around it. */
 export function buildingsAround(lat: number, lon: number): Promise<Building[]> {
   const key = `${lat.toFixed(6)},${lon.toFixed(6)}`
   const known = lately.get(key)
   if (known) return known
-  const work = tilesAround(lat, lon, REACH_M).then((tiles) => buildingsIn(tiles, lat, lon, REACH_M + DRAWN_M))
+  const trees = treesIn(lat, lon, TREE_REACH_M + DRAWN_M)
+  const work = tilesAround(lat, lon, REACH_M)
+    .then((tiles) => buildingsIn(tiles, lat, lon, REACH_M + DRAWN_M))
+    .then(async (buildings) => [...buildings, ...(await trees)])
   lately.set(key, work)
+  // Without trees it is not remembered either: they may come next time.
+  void trees.then((found) => found.length === 0 && lately.delete(key))
   // Not remembered when it failed: the connection may come back.
   work.catch(() => lately.delete(key))
   if (lately.size > READ_LIMIT) lately.delete(lately.keys().next().value!)
@@ -115,6 +147,7 @@ export interface Surroundings extends Around {
 
 /** Everything the Nearby list needs: the places in walking distance, and what shades them. */
 export async function surroundings(lat: number, lon: number): Promise<Surroundings> {
+  const trees = treesIn(lat, lon, NEARBY_M + TREE_REACH_M)
   const tiles = await tilesAround(lat, lon, NEARBY_M + REACH_M)
   const features: PlaceFeature[] = []
   const streets: Street[] = []
@@ -142,5 +175,5 @@ export async function surroundings(lat: number, lon: number): Promise<Surroundin
   }
   // The tiles reach well past walking distance; every building kept is looked at for every place.
   const buildings = await buildingsIn(tiles, lat, lon, NEARBY_M + REACH_M)
-  return { places: placesFrom(features), buildings, streets }
+  return { places: placesFrom(features), buildings: [...buildings, ...(await trees)], streets }
 }

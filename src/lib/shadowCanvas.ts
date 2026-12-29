@@ -110,10 +110,12 @@ export function paintShadows(
   extent: ShadowExtent,
   rings: Ring[],
   footprints: Ring[] = [],
+  /** Paints more shade, before the footprints are cut out. */
+  more?: () => void,
 ): void {
   painter.globalCompositeOperation = 'source-over'
   painter.clearRect(0, 0, width, height)
-  if (rings.length === 0) return
+  if (rings.length === 0 && !more) return
   const project = extentProjector(extent, width, height)
   const trace = (points: [number, number][]) => {
     painter.beginPath()
@@ -136,6 +138,7 @@ export function paintShadows(
     painter.fill()
   }
 
+  more?.()
   if (footprints.length === 0) return
   painter.globalCompositeOperation = 'destination-out'
   for (const footprint of footprints) {

@@ -16,6 +16,8 @@ export interface NearbyPlace {
   name: string
   kind: PlaceKind
   point: Position
+  /** The user showed where to sit, instead of the app working it out. */
+  picked?: boolean
 }
 
 /** A piece of street, as [lon, lat, lon, lat]. */

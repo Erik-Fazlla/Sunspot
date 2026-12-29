@@ -5,7 +5,7 @@
 import type { Position } from 'geojson'
 import { MAX_SHADOW_LENGTH_M, STEP_MINUTES } from './constants'
 import type { SampleState } from './analysis'
-import { isPointInShade, metersToDegrees, pointInRing, type Building } from './shadow'
+import { isPointInShade, metersToDegrees, pointInRing, whatShades, type Building } from './shadow'
 import { compassPoint, getSunPosition, getSunTimes } from './sun'
 import { addDays, formatTimeInTz, todayInTz, tzOffsetMinutes, zonedToUtc } from './time'
 
@@ -20,6 +20,8 @@ export interface HereAnswer {
   until: number | null
   /** Where the sun stands at that change, e.g. "SW"; null without a change. */
   sunSide: string | null
+  /** What takes the sun: now when in the shade, else at that change. */
+  shadedBy?: 'building' | 'tree'
   /** Clock times, e.g. "17:11"; null during polar day or night. */
   sunset: string | null
   /** The next sunrise: today's before dawn, else tomorrow's. */
@@ -114,6 +116,8 @@ export function answerHere(point: Position, buildings: Building[], now: Date, ti
   if (state === 'night') return answer
 
   answer.nearEdge = circle(point, EDGE_M, 8).some((spot) => !isInside(spot, near) && stateAt(start, spot) !== state)
+  const blocker = (minutes: number) => whatShades(point, near, sunAt(minutes)) ?? undefined
+  if (state === 'shade') answer.shadedBy = blocker(start)
   const other: SampleState = state === 'sun' ? 'shade' : 'sun'
   for (let minutes = start + STEP_MINUTES; minutes < 1440; minutes += STEP_MINUTES) {
     const next = stateAt(minutes)
@@ -124,6 +128,7 @@ export function answerHere(point: Position, buildings: Building[], now: Date, ti
     while (first - 1 > start && stateAt(first - 1) === other) first--
     answer.until = first
     answer.sunSide = compassPoint(sunAt(first).bearingDeg)
+    if (state === 'sun') answer.shadedBy = blocker(first)
     break
   }
   return answer

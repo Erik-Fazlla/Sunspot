@@ -11,6 +11,8 @@ export interface Favourite {
   point: Position
   /** Where the answer is for: a café's street side, open ground in a park or square. */
   seat: Position
+  /** The user moved the seat to the exact spot. */
+  picked?: boolean
 }
 
 /** How far the files for use without internet are. */
@@ -41,9 +43,18 @@ export function parseFavourites(stored: string | null): Favourite[] {
   if (!Array.isArray(data)) return []
   return (data as (Record<string, unknown> | null)[]).flatMap((entry) => {
     if (typeof entry !== 'object' || entry === null) return []
-    const { id, name, kind, point, seat } = entry
+    const { id, name, kind, point, seat, picked } = entry
     if (!isText(id) || !isText(name) || !KINDS.includes(kind) || !isPosition(point) || !isPosition(seat)) return []
-    return [{ id, name, kind: kind as PlaceKind, point: [point[0], point[1]], seat: [seat[0], seat[1]] }]
+    return [
+      {
+        id,
+        name,
+        kind: kind as PlaceKind,
+        point: [point[0], point[1]],
+        seat: [seat[0], seat[1]],
+        ...(picked === true && { picked }),
+      },
+    ]
   })
 }
 
@@ -79,4 +90,17 @@ export function addFavourite(list: Favourite[], { place, point }: Pick<PlaceAnsw
 export function toggleFavourite(list: Favourite[], found: Pick<PlaceAnswer, 'place' | 'point'>): Favourite[] {
   if (isFavourite(list, found.place)) return list.filter((favourite) => !isSamePlace(favourite, found.place))
   return addFavourite(list, found)
+}
+
+/**
+ * The list with one place moved to the exact spot the user showed, in the same
+ * order. A place from the map keeps the point the map has for it, by which it
+ * is recognised in Nearby.
+ */
+export function moveFavourite(list: Favourite[], moved: Favourite, chosen: Position, seat: Position): Favourite[] {
+  return list.map((favourite) =>
+    favourite === moved
+      ? { ...favourite, point: favourite.kind === 'own' ? chosen : favourite.point, seat, picked: true }
+      : favourite,
+  )
 }

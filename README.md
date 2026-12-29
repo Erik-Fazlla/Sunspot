@@ -57,6 +57,8 @@ The app has three tabs. It opens on **Nearby**.
 
 ### A place's page
 
+- A saved place can be moved to the exact spot: *Not the exact spot? Move it*.
+  Its name, its place in the list and the widget's choice stay.
 - Lists, pins and saved places show for example "50% sun until 16:20": how much
   of a clear sky's sun the forecast clouds let through until the shade arrives.
 - **How much sun**: pick two times and see the share of full sunlight between
@@ -147,6 +149,7 @@ The same view with **Sun hours** on, for an 11:00 to 17:00 window.
 | --- | --- |
 | Map rendering | [MapLibre GL JS](https://maplibre.org/) |
 | Tiles and style | [OpenFreeMap](https://openfreemap.org/) "liberty" style, OpenMapTiles schema, data from OpenStreetMap |
+| Tree heights | [Canopy Height Map v2](https://registry.opendata.aws/dataforgood-fb-forestsv2/) by Meta and the World Resources Institute (CC BY 4.0), read from the [Source Cooperative](https://source.coop) copy |
 | Sun position | [suncalc](https://github.com/mourner/suncalc) |
 | Satellite imagery (optional) | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) |
 | Terrain (optional) | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), Mapzen terrarium elevation tiles |
@@ -226,6 +229,26 @@ own heights, taken from [EUBUCCO](https://eubucco.com) v0.2:
 The heights are **estimates**. EUBUCCO states an average error of 3 m for
 buildings of 10 to 20 m and 12 m above 20 m. Outside Greece the 5 m default
 still applies. The height data is under the ODbL, not the app's licence.
+
+### Trees
+
+Here, Nearby, Saved, the widget and the daily message also count trees.
+
+- `src/lib/treeTiles.ts` reads the canopy height map, which gives metres of
+  tree above the ground, from satellite photos. Only the squares around a spot
+  are downloaded: parts of a few dozen kilobytes out of files of up to 100 MB.
+- `src/lib/trees.ts` follows the line from the spot to the sun and looks whether
+  it passes through leaves. Below 3 m nothing counts as a tree, and the lowest
+  30% of a tree is taken as trunk, which lets the sun through.
+- `src/lib/treeCanvas.ts` draws the trees and their shade on the flat maps.
+- When trees decide the answer, a place's page says so and gives the answer
+  without them too. When they cannot be loaded within 8 seconds, only buildings
+  are counted and the page says that.
+- Saving a place for offline use saves its trees too.
+
+The photos are a few years old, so a tree can be gone or new, and the data does
+not know which trees are bare in winter. The older 3D planner does not count
+trees.
 
 ### Drawing the shadows
 
@@ -602,10 +625,10 @@ am" as the start place or press the locate button, and it works without it.
 - **Heights are approximate.** In Greece most are estimates (see "Building
   heights in Greece"); elsewhere a building without a height in OpenStreetMap
   counts as 5 m, so its shade is usually too short.
-- **Only buildings cast shadows.** Trees, terrain (hills) and roof shapes are
-  not modelled. Every building is a flat-roofed box on flat ground, and
-  courtyards are treated as filled. On the Satellite basemap you can see the
-  trees, but they do not shade anything in the calculation.
+- **Only buildings and trees cast shadows.** Awnings, kiosks, walls, terrain
+  (hills) and roof shapes are not modelled, and the 3D planner leaves out
+  trees. Every building is a flat-roofed box on flat ground, and courtyards are
+  treated as filled.
 - **A satellite photo has its own shadows.** The photo was taken at one moment
   on one day, and the real shadows from that moment are part of the picture.
   The computed shadows for your chosen time are drawn on top, so in places you

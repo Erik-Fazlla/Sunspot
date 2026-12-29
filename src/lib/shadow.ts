@@ -3,6 +3,7 @@ import { union } from '@turf/union'
 import type { Feature, Geometry, MultiPolygon, Polygon, Position } from 'geojson'
 import { FALLBACK_BUILDING_HEIGHT_M, METERS_PER_LEVEL } from './constants'
 import { shadowVector, type SunPosition } from './sun'
+import { isShadedByTrees, tileBox, type Canopy } from './trees'
 
 /** Closed ring of [lon, lat] positions (first point repeated at the end). */
 export type Ring = Position[]
@@ -21,6 +22,8 @@ export interface Building {
   base?: number
   convex: boolean
   bbox: BBox
+  /** Set on a square of trees, which has no ring or height of its own. */
+  canopy?: Canopy
 }
 
 /** Shift applied to a footprint to get the far end of its shadow, in degrees. */
@@ -226,6 +229,17 @@ export function makeBuilding(ring: Ring, height: number, id?: string | number, b
   return { id, ring, height, base, convex: isConvexRing(ring), bbox: ringBBox(ring) }
 }
 
+/** A square of trees as a caster among the buildings. */
+export const treesAsCaster = (canopy: Canopy): Building => ({
+  ring: [],
+  height: 0,
+  convex: true,
+  bbox: tileBox(canopy),
+  canopy,
+})
+
+export const withoutTrees = (buildings: Building[]) => buildings.filter(({ canopy }) => !canopy)
+
 /**
  * The footprint and displacement whose sweep is the shadow of a caster.
  *
@@ -337,12 +351,15 @@ function inBBox(point: Position, [west, south, east, north]: BBox): boolean {
  * is on the ground, and the canopy shades it only when the sun says so.
  * Returns false when the sun is down; callers treat night separately.
  */
-export function isPointInShade(point: Position, buildings: Building[], sun: Sun): boolean {
-  if (sun.altitudeRad <= 0) return false
+export const isPointInShade = (point: Position, buildings: Building[], sun: Sun) => whatShades(point, buildings, sun) !== null
+
+/** What keeps the sun from a point, a building before a tree; null when nothing does. */
+export function whatShades(point: Position, buildings: Building[], sun: Sun): 'building' | 'tree' | null {
+  if (sun.altitudeRad <= 0) return null
   const own = new Set<Building>()
   const ownIds = new Set<string | number>()
   for (const building of buildings) {
-    if (building.base && building.base > 0) continue
+    if (building.canopy || (building.base && building.base > 0)) continue
     if (inBBox(point, building.bbox) && pointInRing(point, building.ring)) {
       own.add(building)
       // The same id marks the other pieces of a building split by a tile edge.
@@ -350,7 +367,7 @@ export function isPointInShade(point: Position, buildings: Building[], sun: Sun)
     }
   }
   for (const building of buildings) {
-    if (own.has(building) || (building.id !== undefined && ownIds.has(building.id))) continue
+    if (building.canopy || own.has(building) || (building.id !== undefined && ownIds.has(building.id))) continue
     const offset = shadowOffset(building.height, sun, point[1])
     if (!offset) continue
     // The whole shadow, grounded or floating, lies within the footprint's box stretched by the top offset.
@@ -362,7 +379,7 @@ export function isPointInShade(point: Position, buildings: Building[], sun: Sun)
       north + Math.max(0, offset.dLat),
     ]
     if (!inBBox(point, reach)) continue
-    if (isShadedBy(point, building, sun)) return true
+    if (isShadedBy(point, building, sun)) return 'building'
   }
-  return false
+  return buildings.some(({ canopy }) => canopy && isShadedByTrees(point, canopy, sun)) ? 'tree' : null
 }

@@ -59,10 +59,10 @@ export function mayStillShow(had: SavedMoment, wanted: SavedMoment): boolean {
 
 /** A saved place in the form the place page takes. */
 export function savedAnswer(favourite: Favourite, me: Position | null, answer: HereAnswer, at: Date): PlaceAnswer {
-  const { id, name, kind, point, seat } = favourite
+  const { id, name, kind, point, seat, picked } = favourite
   const walk = me ? walkMinutes(distanceM(me, point)) : null
   return {
-    place: { id, name, kind, point },
+    place: { id, name, kind, point, ...(picked && { picked }) },
     point: seat,
     walk: walk !== null && walk <= WALK_LIMIT_MIN ? walk : null,
     answer,

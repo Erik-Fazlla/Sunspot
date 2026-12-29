@@ -55,7 +55,7 @@ function detail(answer: HereAnswer): string {
   if (answer.until === null) return answer.sunset ? `Sunset is at ${answer.sunset}.` : ''
   const side = SIDE_NAME[answer.sunSide ?? 'S']
   return answer.state === 'sun'
-    ? `Then a building to the ${side} takes it.`
+    ? `Then a ${answer.shadedBy ?? 'building'} to the ${side} takes it.`
     : `Then the sun reaches you from the ${side}.`
 }
 

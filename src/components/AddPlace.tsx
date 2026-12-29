@@ -19,6 +19,8 @@ interface Props {
   onLocate: () => void
   locating: boolean
   locateMessage: string | null
+  /** The name of the saved place being moved; without it a new place is added. */
+  moving: string | null
   onSave: (found: Pick<PlaceAnswer, 'place' | 'point'>) => void
   onCancel: () => void
 }
@@ -28,9 +30,9 @@ type Ground = { of: LngLat; status: 'ready'; buildings: Building[]; at: Date } |
 const NAME_LIMIT = 40
 
 /** Choose a spot of your own on the map behind, name it, and keep it. */
-export function AddPlace({ near, point, onFound, onLocate, locating, locateMessage, onSave, onCancel }: Props) {
+export function AddPlace({ near, point, onFound, onLocate, locating, locateMessage, moving, onSave, onCancel }: Props) {
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
-  const [name, setName] = useState('')
+  const [name, setName] = useState(moving ?? '')
   const [attempt, setAttempt] = useState(0)
   const [ground, setGround] = useState<Ground | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -76,24 +78,28 @@ export function AddPlace({ near, point, onFound, onLocate, locating, locateMessa
   return (
     <section className="add-place" aria-label="Add a place">
       <header>
-        <h2>{point ? 'Name this place' : 'Add a place'}</h2>
+        <h2>{moving ? `Move ${moving}` : point ? 'Name this place' : 'Add a place'}</h2>
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
       </header>
       {point ? (
         <form onSubmit={save}>
-          <input
-            ref={input}
-            type="text"
-            value={name}
-            maxLength={NAME_LIMIT}
-            placeholder="For example, Grandma’s balcony"
-            aria-label="Name"
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(event) => setName(event.target.value)}
-          />
+          {moving === null ? (
+            <input
+              ref={input}
+              type="text"
+              value={name}
+              maxLength={NAME_LIMIT}
+              placeholder="For example, Grandma’s balcony"
+              aria-label="Name"
+              autoComplete="off"
+              enterKeyHint="done"
+              onChange={(event) => setName(event.target.value)}
+            />
+          ) : (
+            <p className="add-place__hint">Tap the exact spot on the map.</p>
+          )}
           <p role="status">
             {known?.status === 'failed' ? (
               <>
@@ -115,9 +121,9 @@ export function AddPlace({ near, point, onFound, onLocate, locating, locateMessa
             )}
           </p>
           <button type="submit" className="here__main" disabled={!spot}>
-            Save
+            {moving === null ? 'Save' : 'Save this spot'}
           </button>
-          <p className="add-place__hint">Tap the map to move the pin.</p>
+          {moving === null && <p className="add-place__hint">Tap the map to move the pin.</p>}
         </form>
       ) : (
         <>

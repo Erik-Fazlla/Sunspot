@@ -10,11 +10,14 @@ import { ESRI_ATTRIBUTION, esriImageryTileUrl, IMAGERY_DEFAULT_OPACITY, IMAGERY_
 import { pixelRatio, throughStore } from './mapEngine'
 import { SHADE_OPACITY } from './overlay'
 import { metersToDegrees, shadowOffset, shadowRibbons, type Building } from './shadow'
-import { extentCorners, paintShadows, SHADE_FILL, SHADOW_CANVAS_PX, shadowExtent } from './shadowCanvas'
+import { extentCorners, extentProjector, paintShadows, SHADE_FILL, SHADOW_CANVAS_PX, shadowExtent } from './shadowCanvas'
 import { getSunPosition } from './sun'
+import { paintTrees, paintTreeShade } from './treeCanvas'
 
 const SHADE = 'sunspot-shade'
 const PHOTO = 'sunspot-photo'
+const TREES = 'sunspot-trees'
+const TREE_GREEN = '#8fbf86'
 const BUILDING_OPACITY_ON_MAP = 0.94
 /** Over a photo the drawn buildings turn into faint glass boxes, so the real roofs show through. */
 const BUILDING_OPACITY_ON_PHOTO = 0.28
@@ -151,12 +154,18 @@ export function drawShade(map: MapLibreMap, { at, centre, buildings, satellite, 
   canvas.height = SHADOW_CANVAS_PX
   const painter = canvas.getContext('2d')
   if (!painter) return nothing
-  const rings = visible.flatMap((building) => {
+  const solid = visible.filter(({ canopy }) => !canopy)
+  const canopies = visible.flatMap(({ canopy }) => canopy ?? [])
+  const project = extentProjector(extent, canvas.width, canvas.height)
+  const perMetre = shadowOffset(1, sun, lat)
+  const rings = solid.flatMap((building) => {
     const offset = shadowOffset(building.height, sun, lat)
     return offset ? shadowRibbons(building.ring, offset) : []
   })
   painter.fillStyle = SHADE_FILL
-  paintShadows(painter, canvas.width, canvas.height, extent, rings, visible.map(({ ring }) => ring))
+  paintShadows(painter, canvas.width, canvas.height, extent, rings, solid.map(({ ring }) => ring), () => {
+    if (perMetre) paintTreeShade(painter, canopies, extent, project, perMetre, MAX_SHADOW_LENGTH_M * Math.tan(sun.altitudeRad), SHADE_FILL)
+  })
   const corners = extentCorners(extent) as unknown as Parameters<CanvasSource['setCoordinates']>[0]
   const opacity = satellite ? SHADE_OPACITY.satellite : SHADE_OPACITY.map
   map.addSource(SHADE, { type: 'canvas', canvas, animate: false, coordinates: corners })
@@ -164,9 +173,22 @@ export function drawShade(map: MapLibreMap, { at, centre, buildings, satellite, 
     { id: SHADE, type: 'raster', source: SHADE, paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } },
     map.getLayer(BUILDING_3D_LAYER) ? BUILDING_3D_LAYER : undefined,
   )
+  // On a photo the trees can be seen; on the drawn map they explain the shade.
+  const crowns = satellite || canopies.length === 0 ? null : document.createElement('canvas')
+  const crownPainter = crowns?.getContext('2d')
+  if (crowns && crownPainter) {
+    crowns.width = canvas.width
+    crowns.height = canvas.height
+    paintTrees(crownPainter, canopies, extent, project, TREE_GREEN)
+    map.addSource(TREES, { type: 'canvas', canvas: crowns, animate: false, coordinates: corners })
+    map.addLayer({ id: TREES, type: 'raster', source: TREES, paint: { 'raster-opacity': 0.75, 'raster-fade-duration': 0 } }, SHADE)
+  }
   return () => {
     map.removeLayer(SHADE)
     map.removeSource(SHADE)
+    if (!map.getSource(TREES)) return
+    map.removeLayer(TREES)
+    map.removeSource(TREES)
   }
 }
 
@@ -200,7 +222,7 @@ export function showPhoto(map: MapLibreMap, on: boolean): void {
           'raster-brightness-min': tone.brightnessMin,
         },
       },
-      [SHADE, BUILDING_3D_LAYER].find((id) => map.getLayer(id)),
+      [TREES, SHADE, BUILDING_3D_LAYER].find((id) => map.getLayer(id)),
     )
   }
   map.setLayoutProperty(PHOTO, 'visibility', on ? 'visible' : 'none')

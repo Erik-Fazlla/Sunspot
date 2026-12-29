@@ -826,6 +826,12 @@ p {
   pointer-events: none;
 }
 
+/* Only a slide of the page; two fingers and a double tap do nothing outside a map. */
+.is-app,
+.is-app body {
+  touch-action: pan-x pan-y;
+}
+
 .place-pin {
   min-height: 40px;
   display: flex;

@@ -16,6 +16,7 @@ import {
   tilesForArea,
 } from './offlineArea'
 import { fetchForecast } from './openMeteo'
+import { isTreeUrl, treeUrlsForArea } from './treeTiles'
 
 export interface SavedPlace {
   id: string
@@ -136,6 +137,7 @@ export async function mapFilesFor(lat: number, lon: number): Promise<string[]> {
     ...(style.glyphs ? glyphUrls(style.glyphs, fontStacks(style)) : []),
     ...tilesForArea(lat, lon, SAVE_RADIUS_M).map((tile) => fillTileUrl(template, tile)),
     ...heightUrlsForArea(lat, lon, SAVE_RADIUS_M, appBase()),
+    ...treeUrlsForArea(lat, lon, SAVE_RADIUS_M),
   ]
 }
 
@@ -152,8 +154,11 @@ export async function savePlaceOffline(
   keepStorage()
   const urls = await mapFilesFor(place.lat, place.lon)
   const total = urls.length + dates.length
-  const result = await saveToStore(urls, (done) => onProgress?.(done, total))
-  if (result.failed > 0) throw new Error(`${result.failed} of ${urls.length} map files could not be saved`)
+  const needed = urls.filter((url) => !isTreeUrl(url))
+  const result = await saveToStore(needed, (done) => onProgress?.(done, total))
+  if (result.failed > 0) throw new Error(`${result.failed} of ${needed.length} map files could not be saved`)
+  // Trees make the answer better but come from another service; without them the place still works.
+  const trees = await saveToStore(urls.filter(isTreeUrl), (done) => onProgress?.(needed.length + done, total))
   // Fetching a forecast also keeps it on the device (see openMeteo.ts).
   let done = urls.length
   await Promise.all(
@@ -170,8 +175,8 @@ export async function savePlaceOffline(
     lon: place.lon,
     ...(place.timezone ? { timezone: place.timezone } : {}),
     savedAt: new Date().toISOString(),
-    keys: result.keys,
-    bytes: result.bytes,
+    keys: [...result.keys, ...trees.keys],
+    bytes: result.bytes + trees.bytes,
   }
 }
 

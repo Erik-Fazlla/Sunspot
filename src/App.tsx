@@ -35,7 +35,7 @@ import {
   STEP_MINUTES,
 } from './lib/constants'
 import { analyzePoint } from './lib/analysis'
-import { savedMoment } from './lib/savedAnswers'
+import { placeKey, savedMoment } from './lib/savedAnswers'
 import { onAlertTap } from './lib/notifications'
 import { onWidgetTap } from './lib/sunWidget'
 import { parseChoice, WIDGET_CHOICE_KEY, widgetPlaces } from './lib/widgetChoice'
@@ -65,7 +65,8 @@ import {
 import { setBarsOver } from './lib/systemBars'
 import { hourSunFactor } from './lib/sunFactor'
 import type { Place } from './lib/geocode'
-import type { PlaceView } from './lib/places'
+import type { Favourite } from './lib/favourites'
+import { isSamePlace, type PlaceView } from './lib/places'
 import type { Building } from './lib/shadow'
 import { addDays, diffDays, formatDateLabel, formatMinutes, todayInTz, zonedToUtc } from './lib/time'
 
@@ -91,6 +92,8 @@ export default function App() {
   const [marking, setMarking] = useState<Date | null>(null)
   // The same while the user chooses a place of their own; at night, the coming midday.
   const [adding, setAdding] = useState<Date | null>(null)
+  /** The saved place whose spot is chosen again. */
+  const [moving, setMoving] = useState<Favourite | null>(null)
   const choosing = marking ?? adding
 
   // Once the user has let the app find them, it does so by itself on opening.
@@ -187,6 +190,7 @@ export default function App() {
     if (choosing) setPoint(null)
     setMarking(null)
     setAdding(null)
+    setMoving(null)
     setOver(null)
     setView(null)
   }, [choosing])
@@ -277,6 +281,13 @@ export default function App() {
     setAdding(savedMoment(new Date(), [around.lon, around.lat], Intl.DateTimeFormat().resolvedOptions().timeZone).at)
     setMapStarted(true)
     goOver('adding')
+  }
+
+  /** Let the user show where exactly a saved place is. */
+  const startMoving = (favourite: Favourite) => {
+    setView(null)
+    startAdding(favourite.seat)
+    setMoving(favourite)
   }
 
   const startMarking = () => {
@@ -413,6 +424,8 @@ export default function App() {
     return null
   }, [windowValid, inForecastRange, today, lastForecastDate])
 
+  const viewed = view ? favourites.favourites.find((favourite) => isSamePlace(favourite, view.found.place)) : undefined
+
   return (
     <div className="app">
       <NearbyScreen
@@ -461,6 +474,7 @@ export default function App() {
           onBasemap={setBasemap}
           saved={favourites.isSaved(view.found.place)}
           onSave={() => favourites.toggle(view.found)}
+          onMove={viewed && (() => startMoving(viewed))}
           onBack={goBack}
         />
       )}
@@ -503,6 +517,7 @@ export default function App() {
         <AddPlace
           near={viewCentre ?? place}
           point={point}
+          moving={moving?.name ?? null}
           onFound={(found, label) => {
             setPlace({ ...found, label })
             setPoint(found)
@@ -511,7 +526,11 @@ export default function App() {
           locating={geo.status === 'locating'}
           locateMessage={geo.status === 'error' ? geo.message : null}
           onSave={(found) => {
-            favourites.add(found)
+            if (moving) {
+              const moved = favourites.move(moving, found.place.point, found.point)
+              // The widget's choice names places by where they are.
+              setWidgetChoice(widgetChoice.map((key) => (key === placeKey(moving) ? placeKey(moved) : key)))
+            } else favourites.add(found)
             openTab('saved')
           }}
           onCancel={goBack}
@@ -731,7 +750,11 @@ export default function App() {
               <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
                 ODbL
               </a>
-              ) · weather by{' '}
+              ) · tree heights by{' '}
+              <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noreferrer">
+                Meta and the World Resources Institute
+              </a>{' '}
+              (CC BY 4.0) · weather by{' '}
               <a href="https://open-meteo.com" target="_blank" rel="noreferrer">
                 Open-Meteo
               </a>{' '}

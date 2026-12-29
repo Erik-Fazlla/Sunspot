@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import {
   addFavourite,
   isFavourite,
+  moveFavourite,
   readFavourites,
   toggleFavourite,
   writeFavourites,
   type Favourite,
   type KeepState,
 } from '../lib/favourites'
+import type { Position } from 'geojson'
 import { createKeeper, readKeptAreas, writeKeptAreas } from '../lib/keptAreas'
 import { storeKey } from '../lib/offlineArea'
 import type { NearbyPlace, PlaceAnswer } from '../lib/places'
@@ -44,6 +46,8 @@ export function useFavourites(plannerAreas: SavedPlace[]): {
   favourites: Favourite[]
   toggle: (found: Pick<PlaceAnswer, 'place' | 'point'>) => void
   add: (found: Pick<PlaceAnswer, 'place' | 'point'>) => void
+  /** Returns the place as it is after the move. */
+  move: (moved: Favourite, chosen: Position, seat: Position) => Favourite
   isSaved: (place: NearbyPlace) => boolean
   offline: boolean
   setOffline: (on: boolean) => void
@@ -74,6 +78,14 @@ export function useFavourites(plannerAreas: SavedPlace[]): {
     (found: Pick<PlaceAnswer, 'place' | 'point'>) => change(addFavourite(latest.current, found)),
     [change],
   )
+  const move = useCallback(
+    (moved: Favourite, chosen: Position, seat: Position) => {
+      const index = latest.current.indexOf(moved)
+      change(moveFavourite(latest.current, moved, chosen, seat))
+      return latest.current[index] ?? moved
+    },
+    [change],
+  )
   const isSaved = useCallback((place: NearbyPlace) => isFavourite(favourites, place), [favourites])
 
   // Before the effect below, so no file is removed without knowing the planner's areas.
@@ -81,5 +93,5 @@ export function useFavourites(plannerAreas: SavedPlace[]): {
   // Also runs when the app opens and when the connection returns, which is when a failure is tried again.
   useEffect(() => keeper.want({ favourites, offline, online }), [favourites, offline, online])
 
-  return { favourites, toggle, add, isSaved, offline, setOffline, keep, storeError, keptAreas }
+  return { favourites, toggle, add, move, isSaved, offline, setOffline, keep, storeError, keptAreas }
 }

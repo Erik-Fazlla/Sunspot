@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addFavourite, isFavourite, parseFavourites, readFavourites, toggleFavourite, writeFavourites, type Favourite } from './favourites'
+import {
+  addFavourite,
+  isFavourite,
+  moveFavourite,
+  parseFavourites,
+  readFavourites,
+  toggleFavourite,
+  writeFavourites,
+  type Favourite,
+} from './favourites'
 import { ownPlace, type NearbyPlace, type PlaceAnswer } from './places'
 
 const square: NearbyPlace = { id: 'a', name: 'Πλατεία Ναυαρίνου', kind: 'square', point: [22.9485, 40.632] }
@@ -85,5 +94,22 @@ describe('toggleFavourite', () => {
     const branch = { ...cafe, point: [22.96, 40.633] }
     expect(isFavourite([saved(cafe)], branch)).toBe(false)
     expect(toggleFavourite([saved(cafe)], found(branch))).toHaveLength(2)
+  })
+})
+
+describe('moveFavourite', () => {
+  const cafe: Favourite = { id: 'c', name: 'Kudu', kind: 'cafe', point: [23.7, 37.9], seat: [23.7001, 37.9] }
+  const own: Favourite = { id: 'o', name: 'Bench', kind: 'own', point: [23.71, 37.91], seat: [23.71, 37.91] }
+
+  it('moves one place in the same order, and is kept on the device', () => {
+    const list = moveFavourite([own, cafe], own, [23.72, 37.92], [23.7201, 37.92])
+    expect(list).toEqual([{ ...own, point: [23.72, 37.92], seat: [23.7201, 37.92], picked: true }, cafe])
+    expect(parseFavourites(JSON.stringify(list))).toEqual(list)
+  })
+
+  it('leaves a place of the map where Nearby can recognise it', () => {
+    const [moved] = moveFavourite([cafe], cafe, [23.7003, 37.9002], [23.7003, 37.9002])
+    expect(moved).toMatchObject({ point: cafe.point, seat: [23.7003, 37.9002] })
+    expect(isFavourite([moved], { id: 'x', name: 'Kudu', kind: 'cafe', point: cafe.point })).toBe(true)
   })
 })
