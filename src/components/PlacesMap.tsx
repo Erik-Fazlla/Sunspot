@@ -44,6 +44,9 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
   const satellite = basemap === 'satellite'
   const latest = useRef({ untilLabel, onOpen })
   const coveredNow = useRef(covered)
+  /** The user turned or tilted the map. */
+  const [turned, setTurned] = useState(false)
+  const needleRef = useRef<SVGSVGElement>(null)
   const pinsRef = useRef<{ entry: PlaceAnswer; element: HTMLElement }[]>([])
   useEffect(() => {
     coveredNow.current = covered
@@ -54,6 +57,12 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
     const options = { center: me, zoom: 16, interactive: true }
     const map = createFlatMap(containerRef.current!, options, () => setReady(true))
     mapRef.current = map
+    const onTurn = () => {
+      setTurned(Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 0.5)
+      if (needleRef.current) needleRef.current.style.rotate = `${-map.getBearing()}deg`
+    }
+    map.on('rotate', onTurn)
+    map.on('pitch', onTurn)
     return () => {
       mapRef.current = null
       setReady(false)
@@ -138,17 +147,21 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
       }
     }
     map.on('zoom', declutter)
+    map.on('rotate', declutter)
+    map.on('pitch', declutter)
     map.on('moveend', declutter)
     map.setPadding({ top: 0, right: 0, bottom: coveredNow.current, left: 0 })
     if (found.length > 0) {
       const bounds = new LngLatBounds([me[0], me[1]], [me[0], me[1]])
       for (const { point } of found.slice(0, IN_VIEW)) bounds.extend([point[0], point[1]])
-      map.fitBounds(bounds, { // Clear of the bar at the top and the button at the bottom.
+      map.fitBounds(bounds, { bearing: map.getBearing(), // Clear of the bar at the top and the button at the bottom.
         padding: { top: barBottom() + PIN.height / 2 + 8, bottom: 95, left: 60, right: 60 }, maxZoom: 17, duration: 0 })
     } else map.jumpTo({ center: [me[0], me[1]], zoom: 16 })
     declutter()
     return () => {
       map.off('zoom', declutter)
+      map.off('rotate', declutter)
+      map.off('pitch', declutter)
       map.off('moveend', declutter)
       for (const { marker } of pins) marker.remove()
     }
@@ -173,6 +186,18 @@ export function PlacesMap({ me, found, buildings, at, want, basemap, onBasemap, 
   return (
     <div className="places-map" style={{ '--covered': `${covered}px` } as CSSProperties}>
       <div ref={containerRef} className="places-map__canvas" />
+      <button
+        type="button"
+        className="north-button"
+        hidden={!turned}
+        aria-label="Turn the map back: north up, seen from above"
+        onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 400 })}
+      >
+        <svg ref={needleRef} viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+          <path d="M12 2 16 12H8Z" fill="#d6452b" />
+          <path d="M12 22 8 12h8Z" fill="#9aa1b3" />
+        </svg>
+      </button>
       <PhotoButton basemap={basemap} onBasemap={onBasemap} />
     </div>
   )

@@ -621,6 +621,26 @@ p {
   right: 16px;
 }
 
+/* Only there while the map is turned or tilted. */
+.north-button {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: calc(var(--covered) + 72px);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(20, 26, 45, 0.18);
+}
+
+.north-button[hidden] {
+  display: none;
+}
+
 /* Clear of the map's own buttons, which are in the corners. */
 .photo-button--choosing {
   top: auto;

@@ -2,13 +2,12 @@
 // one place: set-up, the shade of one moment, and the optional satellite photo.
 // Only call the drawing functions once the map has loaded.
 
-import { AttributionControl, Map as MapLibreMap, type CanvasSource } from 'maplibre-gl'
+import { AttributionControl, Map as MapLibreMap, type CanvasSource, type ExpressionSpecification } from 'maplibre-gl'
 import type { Position } from 'geojson'
 import { applyCleanBasemap } from './basemap'
 import { BUILDING_3D_LAYER, MAP_STYLE_URL, MAX_SHADOW_LENGTH_M } from './constants'
 import { ESRI_ATTRIBUTION, esriImageryTileUrl, IMAGERY_DEFAULT_OPACITY, IMAGERY_MAX_ZOOM, imageryTone } from './imagery'
 import { pixelRatio, throughStore } from './mapEngine'
-import { SHADE_OPACITY } from './overlay'
 import { metersToDegrees, shadowOffset, shadowRibbons, type Building } from './shadow'
 import { extentCorners, extentProjector, paintShadows, SHADE_FILL, SHADOW_CANVAS_PX, shadowExtent } from './shadowCanvas'
 import { getSunPosition } from './sun'
@@ -18,6 +17,14 @@ const SHADE = 'sunspot-shade'
 const PHOTO = 'sunspot-photo'
 const TREES = 'sunspot-trees'
 const TREE_GREEN = '#8fbf86'
+/** How much of the shade is taken off a tree's crown: the sun lies on it, the shade under it. */
+const CROWN_CLEAR = { map: 0.7, photo: 0.4 }
+/** The shade ends in a fade this wide, in metres, instead of at the edge of its picture. */
+const FADE_M = 260
+/** Lighter over a photo, which has to stay readable under it. */
+const SHADE_ON_PHOTO = 0.54
+const SHADE_ON_MAP = 0.5
+const MAX_PITCH = 60
 const BUILDING_OPACITY_ON_MAP = 0.94
 /** Over a photo the drawn buildings turn into faint glass boxes, so the real roofs show through. */
 const BUILDING_OPACITY_ON_PHOTO = 0.28
@@ -32,7 +39,7 @@ interface FlatMapOptions {
 const styleLabels = (map: MapLibreMap, onPhoto: boolean) =>
   applyCleanBasemap(map as unknown as Parameters<typeof applyCleanBasemap>[0], onPhoto)
 
-/** Make a map that stays flat and north-up. `onLoad` runs once it can be drawn on. */
+/** Make a map that starts flat and north-up; two fingers turn and tilt it. `onLoad` runs once it can be drawn on. */
 export function createFlatMap(
   container: HTMLElement,
   { center, zoom, interactive }: FlatMapOptions,
@@ -44,14 +51,11 @@ export function createFlatMap(
     center: [center[0], center[1]],
     zoom,
     interactive,
-    pitchWithRotate: false,
-    dragRotate: false,
-    touchPitch: false,
+    maxPitch: MAX_PITCH,
     pixelRatio: pixelRatio(),
     transformRequest: throughStore,
     attributionControl: false,
   })
-  map.touchZoomRotate.disableRotation()
   map.addControl(new AttributionControl({ compact: true }), 'bottom-left')
   map.on('error', (e) => console.error('[flat map]', e.error?.message ?? e))
   map.on('load', () => {
@@ -123,6 +127,33 @@ interface Shade {
   reachM: number
 }
 
+/** Seen from far away the shade of single streets is only noise, so it steps back. */
+const fromAfar = (opacity: number): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  12,
+  0,
+  13.5,
+  opacity * 0.6,
+  15.5,
+  opacity,
+]
+
+/** Rub a picture out in a soft circle around `centre`, from `reachM` outward. */
+function fadeOut(painter: CanvasRenderingContext2D, project: (at: Position) => [number, number], centre: Position, reachM: number) {
+  const [x, y] = project(centre)
+  const { dLon } = metersToDegrees(reachM + FADE_M, 0, centre[1])
+  const radius = project([centre[0] + dLon, centre[1]])[0] - x
+  const fade = painter.createRadialGradient(x, y, (radius * reachM) / (reachM + FADE_M), x, y, radius)
+  fade.addColorStop(0, '#000')
+  fade.addColorStop(1, 'transparent')
+  painter.globalCompositeOperation = 'destination-in'
+  painter.fillStyle = fade
+  painter.fillRect(0, 0, painter.canvas.width, painter.canvas.height)
+  painter.globalCompositeOperation = 'source-over'
+}
+
 /**
  * Paint the shade of one moment around a point; nothing when the sun is down.
  * Returns its own clean-up, which must not be called after `map.remove()`.
@@ -166,22 +197,30 @@ export function drawShade(map: MapLibreMap, { at, centre, buildings, satellite, 
   paintShadows(painter, canvas.width, canvas.height, extent, rings, solid.map(({ ring }) => ring), () => {
     if (perMetre) paintTreeShade(painter, canopies, extent, project, perMetre, MAX_SHADOW_LENGTH_M * Math.tan(sun.altitudeRad), SHADE_FILL)
   })
-  const corners = extentCorners(extent) as unknown as Parameters<CanvasSource['setCoordinates']>[0]
-  const opacity = satellite ? SHADE_OPACITY.satellite : SHADE_OPACITY.map
-  map.addSource(SHADE, { type: 'canvas', canvas, animate: false, coordinates: corners })
-  map.addLayer(
-    { id: SHADE, type: 'raster', source: SHADE, paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } },
-    map.getLayer(BUILDING_3D_LAYER) ? BUILDING_3D_LAYER : undefined,
-  )
-  // On a photo the trees can be seen; on the drawn map they explain the shade.
-  const crowns = satellite || canopies.length === 0 ? null : document.createElement('canvas')
+  const crowns = canopies.length === 0 ? null : document.createElement('canvas')
   const crownPainter = crowns?.getContext('2d')
   if (crowns && crownPainter) {
     crowns.width = canvas.width
     crowns.height = canvas.height
     paintTrees(crownPainter, canopies, extent, project, TREE_GREEN)
+    painter.globalCompositeOperation = 'destination-out'
+    painter.globalAlpha = satellite ? CROWN_CLEAR.photo : CROWN_CLEAR.map
+    painter.drawImage(crowns, 0, 0)
+    painter.globalAlpha = 1
+    fadeOut(crownPainter, project, centre, reachM)
+  }
+  fadeOut(painter, project, centre, reachM)
+  const corners = extentCorners(extent) as unknown as Parameters<CanvasSource['setCoordinates']>[0]
+  const opacity = satellite ? SHADE_ON_PHOTO : SHADE_ON_MAP
+  map.addSource(SHADE, { type: 'canvas', canvas, animate: false, coordinates: corners })
+  map.addLayer(
+    { id: SHADE, type: 'raster', source: SHADE, paint: { 'raster-opacity': fromAfar(opacity), 'raster-fade-duration': 0 } },
+    map.getLayer(BUILDING_3D_LAYER) ? BUILDING_3D_LAYER : undefined,
+  )
+  // On a photo the trees can be seen; on the drawn map they explain the shade.
+  if (crowns && !satellite) {
     map.addSource(TREES, { type: 'canvas', canvas: crowns, animate: false, coordinates: corners })
-    map.addLayer({ id: TREES, type: 'raster', source: TREES, paint: { 'raster-opacity': 0.75, 'raster-fade-duration': 0 } }, SHADE)
+    map.addLayer({ id: TREES, type: 'raster', source: TREES, paint: { 'raster-opacity': fromAfar(0.75), 'raster-fade-duration': 0 } }, SHADE)
   }
   return () => {
     map.removeLayer(SHADE)

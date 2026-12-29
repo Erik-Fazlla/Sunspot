@@ -19,6 +19,9 @@ The app has three tabs. It opens on **Nearby**.
   today or tomorrow. A place is only listed if it lasts 15 minutes or more.
 - Each place in the sun says how much of it the forecast clouds let through, from
   arriving until the sun leaves. Saved and a place's own page say the same.
+- Two fingers turn the map, or tilt it to see the buildings in 3D. A compass
+  button then appears that turns it back. Shade is drawn around you and fades
+  out beyond 500 m.
 - The list lies over the map. Slide it down to see the whole map, or up for a
   longer list (`src/components/Sheet.tsx`).
 - The map shows the same places with the shade of that moment. Tapping one
